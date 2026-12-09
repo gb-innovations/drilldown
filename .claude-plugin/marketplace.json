@@ -1,0 +1,17 @@
+{
+  "name": "drilldown",
+  "owner": {
+    "name": "GB Innovations",
+    "url": "https://github.com/gb-innovations"
+  },
+  "description": "drilldown: side questions on any point of your Claude Code conversation, without cluttering the main chat.",
+  "plugins": [
+    {
+      "name": "drilldown",
+      "displayName": "drilldown — side questions on any point, without cluttering the main chat",
+      "source": "./",
+      "description": "An outline of your conversation: click any point to ask about it in a side panel, answered from your files, without cluttering the main chat.",
+      "category": "productivity"
+    }
+  ]
+}
