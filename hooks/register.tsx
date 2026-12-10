@@ -7,7 +7,7 @@ import { hasFreshFindings, hasNewSince, isCompacted, lastOutline, markNew, sentI
 import { folderName, freeName } from './names'
 import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
-import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport } from './panel'
+import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, withOwnRowHidden } from './panel'
 import { outlinePrompt, panelFindings, type Prompted } from './prompts'
 import { refreshLang, TEXT, type Lang } from './i18n'
 import { OUTLINE_LABEL } from './marks'
@@ -287,6 +287,9 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: 'drilldown' }, async ($, e) => renderPanel($, e))
+
+  // Χωρίς γραμμή του δικού μας agent κάτω από το πεδίο, ώστε το chat να μην αλλάζει ύψος όσο ελέγχει το πάνελ.
+  on('ui.render', { component: 'AgentRow' }, async ($, e, next) => next({ ...e, props: withOwnRowHidden(e.props) }))
 
   // Το πάνελ έκλεισε (με το Χ, με «Κλείσε» ή στο ξεφόρτωμα): το σημείο δεν είναι πια ανοιχτό.
   on('ui.close', async ($, e, next) => {

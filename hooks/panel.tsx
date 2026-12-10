@@ -900,6 +900,15 @@ const turnLabel = (turn: Turn, tx: Texts, short = false): string =>
           ? tx.check
           : tx.answer
 
+/**
+ * Η γραμμή του agent του drilldown στη λίστα κάτω από το πεδίο: κρυφή. Όσο τρέχει, η λίστα θα μεγάλωνε και το chat
+ * θα μίκραινε (και θα «πηδούσε» πάνω-κάτω)· την πρόοδο τη δείχνει ήδη το πάνελ. Ο agent μένει στο /tasks.
+ * Τις πρώτες στιγμές το Claude Code δεν έχει πει ακόμα ποιο mod τον ξεκίνησε (λείπει το spawnedBy)· τότε τον
+ * αναγνωρίζει το είδος του, που έχει το όνομα του mod μπροστά (drilldown:verifier).
+ */
+export const withOwnRowHidden = <T extends { spawnedBy?: string | undefined; type: string; isHidden: boolean }>(props: T): T =>
+  props.spawnedBy === 'drilldown' || props.type.startsWith('drilldown:') ? { ...props, isHidden: true } : props
+
 export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const elements = $.ui.resolve(e)
   const { Box, Text, Button, Input, Markdown } = elements
