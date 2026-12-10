@@ -5,7 +5,7 @@ import type { EngineInterface, RenderInput } from 'claude-code'
 import type { Outline, PointThread } from '../types'
 import { COUNT_COLOR, markPieces, marksFor, markText } from './marks'
 import { blocks } from './parse'
-import { TEXT, type Lang } from './i18n'
+import { NAME, TEXT, type Lang } from './i18n'
 
 // Οι ίδιες τιμές με το register.tsx (το engine θέλει δήλωση σε κάθε αρχείο που τις διαβάζει).
 const threadsState = atom({ plugin: 'drilldown', key: 'threads' } as const, {} as Record<string, PointThread>, {
@@ -149,6 +149,11 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     <Box flexDirection="row" {...(columns === undefined ? {} : { width: Math.min(columns, lead.length + TEXT_COLUMNS) })}>
       <Text>{lead}</Text>
       <Box flexDirection="column">
+        {/* ότι είναι το outline της συζήτησης, από το drilldown· το ζωγραφίζει το mod, δεν μπαίνει στη συζήτηση */}
+        <Text>
+          <Text bold>{NAME}</Text>
+          <Text dimColor>{` · ${tx.outlineHeader}`}</Text>
+        </Text>
         {rows}
         {otherRow}
       </Box>

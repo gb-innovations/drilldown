@@ -304,3 +304,31 @@ test('όσο ελέγχει, οι τελείες του «Ψάχνω και ελ
   expect(next?.trimEnd()).toBe('Ψάχνω και ελέγχω.')
 })
 
+const textOf = (n: unknown): string => (typeof n === 'string' ? n : (asNode(n).children ?? []).map(textOf).join(''))
+
+test('το πάνελ ξεκινά με «drilldown · λεπτομέρειες», πάνω από τη διαδρομή· και σε όλο το παράθυρο', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  setup(on, { [FILE]: formatThread(THREAD) })
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+
+  for (const placement of ['dock', 'full'] as const) {
+    const ui = await $.ui.mount({ ...pane, props: { ...pane.props, placement } })
+    const column = asNode(asNode(await ui.drawn()).children?.[0])
+
+    expect(textOf(column.children?.[0])).toBe('drilldown · λεπτομέρειες')
+    expect(textOf(column.children?.[1])).toBe('Μετρά κάθε στοιχείο (~21,5′) ›')
+    expect((await ui.find({ type: 'Text', text: /^drilldown$/ }))?.props.bold).toBe(true)
+    expect((await ui.find({ type: 'Text', text: /^ · λεπτομέρειες$/ }))?.props.dimColor).toBe(true)
+    await ui.unmount()
+  }
+})
+
+test('χωρίς ανοιχτό σημείο το πάνελ ξεκινά κι αυτό με «drilldown · λεπτομέρειες»', async ($, on) => {
+  setup(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(pane)
+
+  expect(textOf(asNode(await ui.drawn()).children?.[0])).toBe('drilldown · λεπτομέρειες')
+  expect(await ui.find({ type: 'Text', text: 'Πάτησε ένα σημείο του outline.' })).toBeDefined()
+})

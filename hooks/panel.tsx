@@ -10,7 +10,7 @@ import { plainCell, reflow, splitMarkdown, tableWidth } from './fit'
 import { agreementOf } from './agreement'
 import { FACTS, FACTS_EN } from './facts'
 import { footerRows, textRows } from './footer'
-import { TEXT, type Lang, type Texts, type Ui } from './i18n'
+import { NAME, TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
 import { COUNT_COLOR } from './marks'
 import { conclusionPrompt, verifiedPrompt, VERIFIER_PROMPT, type Prompted } from './prompts'
@@ -906,6 +906,13 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const width = e.props.bodyColumns
   const { ui } = await read($, langState)
   const tx = TEXT[ui]
+  // ότι είναι το πάνελ του drilldown, πρώτη γραμμή σε κάθε όψη: με ένα πάνελ ανοιχτό το Claude Code δεν ζωγραφίζει τον τίτλο του
+  const header = (
+    <Text key="header">
+      <Text bold>{NAME}</Text>
+      <Text dimColor>{` · ${tx.paneHeader}`}</Text>
+    </Text>
+  )
   // τελείες που κινούνται όπου υπάρχει Client (τερματικό, desktop)· αλλού σταθερό «…»
   const waiting = (key: string, text: string) =>
     'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
@@ -914,7 +921,12 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   paneColumns = column
   const id = await read($, openState)
   if (id === null) {
-    return <Text dimColor>{tx.clickPoint}</Text>
+    return (
+      <Box flexDirection="column">
+        {header}
+        <Text dimColor>{tx.clickPoint}</Text>
+      </Box>
+    )
   }
   const threads = await read($, threadsState)
   const t = threads[id]
@@ -925,6 +937,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
 
     return (
       <Box flexDirection="column">
+        {header}
         <Text bold>{tx.oldPoints}</Text>
         <Text>{plain(point.text)}</Text>
         <Text> </Text>
@@ -1138,6 +1151,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   return (
     <Box key="body" flexDirection="column" minHeight={docked ? at + bodyRows : 0} {...ground}>
       <Box key="column" flexDirection="column" width={column}>
+        {header}
         {crumb === '' ? [] : [<Text dimColor>{`${crumb} ›`}</Text>]}
         <Text bold>{title}</Text>
         <Text> </Text>

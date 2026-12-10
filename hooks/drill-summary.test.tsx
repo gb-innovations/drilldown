@@ -197,3 +197,16 @@ test('«Other conversations» στα αγγλικά', async ($, on) => {
   expect(await (await $.ui.mount(outline)).find({ type: 'Text', text: /Other conversations/ })).toBeDefined()
 })
 
+
+test('η σύνοψη στο πάνελ ξεκινά κι αυτή με «drilldown · λεπτομέρειες»', async ($, on) => {
+  setup(on, [OLD, SELECTION])
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'summary' })
+
+  const panel = await $.ui.mount(pane)
+  const first = ((await panel.drawn()) as { children?: unknown[] }).children?.[0]
+  const textOf = (n: unknown): string => (typeof n === 'string' ? n : (((n ?? {}) as { children?: unknown[] }).children ?? []).map(textOf).join(''))
+
+  expect(textOf(first)).toBe('drilldown · λεπτομέρειες')
+  expect((await panel.find({ type: 'Text', text: /^drilldown$/ }))?.props.bold).toBe(true)
+})

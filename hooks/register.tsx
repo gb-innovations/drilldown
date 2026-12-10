@@ -9,7 +9,7 @@ import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
 import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport } from './panel'
 import { outlinePrompt, panelFindings, type Prompted } from './prompts'
-import { refreshLang, TEXT, type Lang } from './i18n'
+import { NAME, refreshLang, TEXT, type Lang } from './i18n'
 import { appendVersion, copyFolder, dateTime, latestVersion, mergeThreads, projectDir, readThreads } from './storage'
 
 // Οι ίδιες τιμές δηλώνονται και στο outline-view.tsx: το engine θέλει κάθε αρχείο να δηλώνει όσες διαβάζει.
@@ -121,6 +121,10 @@ async function shownOutline($: EngineInterface, text: string): Promise<Outline |
 }
 
 const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
+
+/** Η γραμμή drilldown πάνω από το outline όπου ζωγραφίζει το engine (χωρίς πλήρη οθόνη, όπου τα σημεία δεν πατιούνται). */
+const staticHeader = async ($: EngineInterface): Promise<string> =>
+  `**${NAME}** · ${TEXT[(await read($, langState)).ui].outlineHeaderStatic}\n\n`
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -258,7 +262,7 @@ export const register: Register = on => {
       return next(e)
     }
     if (e.viewport?.isFullscreen === false) {
-      return next({ ...e, props: { ...e.props, text: stripMarkers(text) } })
+      return next({ ...e, props: { ...e.props, text: `${await staticHeader($)}${stripMarkers(text)}` } })
     }
 
     return renderOutline($, e, outline, id => openPoint($, id), e.props.isFirstOfReply ? '⏺ ' : '  ')
@@ -274,7 +278,8 @@ export const register: Register = on => {
       return next(e)
     }
     if (e.viewport?.isFullscreen === false) {
-      return next({ ...e, props: { ...e.props, text: stripMarkers(text) } })
+      // η γραμμή drilldown στη θέση του «drilldown: » που βάζει μπροστά το Claude Code
+      return next({ ...e, props: { ...e.props, text: `${await staticHeader($)}${stripMarkers(text.slice(at))}` } })
     }
 
     return renderOutline($, e, outline, id => openPoint($, id))

@@ -190,6 +190,44 @@ test('απάντηση που δεν είναι outline μένει όπως εί
   await ui.unmount()
 })
 
+const HEADER_EL = 'drilldown · outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες'
+
+test('πάνω από το outline: «drilldown · outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες»', async ($, on) => {
+  setup(on, [])
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(message(RAW))
+  const root = asNode(await ui.drawn())
+
+  // πρώτη γραμμή της στήλης, δίπλα στο «⏺ »· ο τίτλος του μοντέλου από κάτω
+  expect(words(root.children?.[0])).toBe('⏺ ')
+  expect(words(asNode(root.children?.[1]).children?.[0])).toBe(HEADER_EL)
+  expect(words(asNode(root.children?.[1]).children?.[1])).toBe('Τι κάνει ο συγγραφέας (~34′)')
+  expect((await ui.find({ type: 'Text', text: /^drilldown$/ }))?.props.bold).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^ · outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες$/ }))?.props.dimColor).toBe(true)
+  await ui.unmount()
+})
+
+test('πάνω από το outline στα αγγλικά: «drilldown · outline of this conversation · click any point for details»', async ($, on) => {
+  setup(on, [], {}, 'English')
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(message(RAW))
+
+  expect(words(asNode(asNode(await ui.drawn()).children?.[1]).children?.[0])).toBe('drilldown · outline of this conversation · click any point for details')
+  await ui.unmount()
+})
+
+test('το ξανατύπωμα του /outline έχει κι αυτό τη γραμμή drilldown', async $ => {
+  const ui = await $.ui.mount({
+    plugin: 'drilldown',
+    surface: 'terminal',
+    component: 'CommandOutput',
+    props: { command: 'drilldown:outline', args: '', text: `drilldown: ${RAW}`, isErrored: false },
+  })
+
+  expect(words(asNode(asNode(await ui.drawn()).children?.[1]).children?.[0])).toBe(HEADER_EL)
+  await ui.unmount()
+})
+
 test('σε μη-fullscreen ζωγραφίζει το engine χωρίς σχόλια', async ($, on) => {
   on('ui.render', { component: 'AssistantMessage' }, ($, e) => {
     const { Text } = $.ui.resolve(e)
@@ -202,6 +240,9 @@ test('σε μη-fullscreen ζωγραφίζει το engine χωρίς σχόλ�
 
   expect(shown).not.toContain('<!--')
   expect(shown).toContain('μέτρηση θολώματος')
+  // η γραμμή drilldown, χωρίς «κλικ…»: εδώ τα σημεία δεν πατιούνται
+  expect(shown.startsWith('**drilldown** · outline της συζήτησης\n\n')).toBe(true)
+  expect(shown).not.toContain('κλικ')
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()
 })
