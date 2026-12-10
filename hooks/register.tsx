@@ -10,6 +10,7 @@ import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
 import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, withOwnRowHidden } from './panel'
 import { outlinePrompt, panelFindings, type Prompted } from './prompts'
 import { refreshLang, TEXT, type Lang } from './i18n'
+import { createLiveMemory, liveStream } from './live'
 import { OUTLINE_LABEL } from './marks'
 import { appendVersion, copyFolder, dateTime, latestVersion, mergeThreads, projectDir, readThreads } from './storage'
 
@@ -26,6 +27,25 @@ const textOf = (b: { type: string; text?: unknown }): string | null =>
 
 /** Τα outline που ξανάβαλε το hook του /compact: περνούν από το session.append χωρίς να γίνουν νέα έκδοση. */
 const reAdded = new Set<string>()
+
+/** Τα outline που η οθόνη έδειξε χωρίς σημάδια όσο γράφονταν, με το αρχικό τους κείμενο (§7.14). */
+const live = createLiveMemory()
+
+/** Βάζει πίσω τα σημάδια σε κείμενο που η οθόνη έδειξε χωρίς αυτά. */
+const withMarks = <M extends { content: readonly { type: string; text?: unknown }[] }>(message: M): M => {
+  let changed = false
+  const content = message.content.map(b => {
+    const text = textOf(b)
+    const original = text === null ? null : live.original(text)
+    if (original === null || original === text) {
+      return b
+    }
+    changed = true
+    return { ...b, text: original }
+  })
+
+  return changed ? { ...message, content } : message
+}
 
 /** Τι δόθηκε στο AI στο τελευταίο /outline· χωρίς αυτό, μια νέα έκδοση δεν αλλάζει `seen` ούτε ⚠. */
 let prompted: Prompted | null = null
@@ -167,11 +187,23 @@ export const register: Register = on => {
     return { text: outlinePrompt(await read($, langState), prev) }
   }).catch(($, e, next) => next(e))
 
-  on('session.append', { door: 'response' }, async ($, e, next) => {
-    // Μόνο απαντήσεις της κύριας συζήτησης· ένας subagent που παραθέτει ένα outline δεν το αλλάζει.
+  // Όσο γράφεται ένα outline στο κύριο chat, η οθόνη το δείχνει χωρίς τα σημάδια· το αρχικό μένει στο `live`.
+  on('turn.step', async function* ($, e, next) {
     if (e.agentId !== undefined) {
-      return next(e)
+      return yield* next(e)
     }
+    const stream = next(e)
+    yield* liveStream(stream, (index, shown, original) => live.remember(`${e.turnId}:${e.index}:${index}`, shown, original))
+
+    return await stream.result
+  })
+
+  on('session.append', { door: 'response' }, async ($, given, next) => {
+    // Μόνο απαντήσεις της κύριας συζήτησης· ένας subagent που παραθέτει ένα outline δεν το αλλάζει.
+    if (given.agentId !== undefined) {
+      return next(given)
+    }
+    const e = { ...given, message: withMarks(given.message) }
     const at = e.message.content.findIndex(b => (textOf(b) ?? '').trimStart().startsWith('<!--dd:outline'))
     const block = e.message.content[at]
     const text = block === undefined ? null : textOf(block)
@@ -199,7 +231,7 @@ export const register: Register = on => {
     }
 
     return kept
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => next(e.agentId === undefined ? { ...e, message: withMarks(e.message) } : e))
 
   on('session.append', { door: 'prompt' }, async ($, e, next) => {
     const kept = await next(e)
