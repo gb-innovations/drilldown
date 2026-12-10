@@ -629,7 +629,11 @@ export async function sendToMain($: EngineInterface, id: string): Promise<void> 
     await update($, busyState, () => id)
     busy = true
     await reveal($, id, 'end')
-    const r = await $.model.fork({ prompt: conclusionPrompt(outline, t, await read($, langState)) })
+    const prompt = conclusionPrompt(outline, t, await read($, langState))
+    const forked = await $.model.fork({ prompt })
+    // Πριν την πρώτη κλήση της διεργασίας (μετά από resume ή /clear) δεν υπάρχει τι να συνεχίσει το fork·
+    // το prompt έχει ήδη outline, σημείο και συζήτηση, άρα αρκεί μια απλή κλήση στο μοντέλο της συνεδρίας.
+    const r = !forked.isAnswered && forked.reason === 'nothing-to-fork' ? await $.model.complete({ model: await $.session.model(), prompt }) : forked
     const said = r.isAnswered ? ` ${r.text.trim()}` : ''
     const tx = await textsOf($)
     await $.prompt.fill({ mode: 'append', text: `${tagOf(t, tx)}${said}\n${tx.details}: ${shown}` })

@@ -42,11 +42,19 @@ const SELECTION: PointThread = {
 
 const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
 
-type World = { messages: SessionMessage[]; disk: Map<string, string>; fills: { text: string; mode?: string }[]; submits: number; forks: string[] }
+type World = {
+  messages: SessionMessage[]
+  disk: Map<string, string>
+  fills: { text: string; mode?: string }[]
+  submits: number
+  forks: string[]
+  noFork: boolean
+  completes: { model: string; prompt: string }[]
+}
 
 const setup = (on: On, threads: PointThread[] = [THREAD]): World => {
   language(on, () => 'Greek')
-  const world: World = { messages: [user('α'), assistant(RAW)], disk: new Map(), fills: [], submits: 0, forks: [] }
+  const world: World = { messages: [user('α'), assistant(RAW)], disk: new Map(), fills: [], submits: 0, forks: [], noFork: false, completes: [] }
   mock.env(on, { HOME })
   mock.clock(on, { now: NOW })
   on('session.root', () => ({ value: '/work/my-project' }))
@@ -58,8 +66,17 @@ const setup = (on: On, threads: PointThread[] = [THREAD]): World => {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('model.fork', (_, e) => {
     world.forks.push(String(e.prompt))
+    if (world.noFork) {
+      return { value: { isAnswered: false as const, reason: 'nothing-to-fork' as const } }
+    }
 
     return { value: { isAnswered: true as const, text: 'Θέλω να μετριέται μία φορά ανά σκηνή.', usage: USAGE } }
+  })
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('model.complete', (_, e) => {
+    world.completes.push({ model: e.model ?? '', prompt: String(e.prompt) })
+
+    return { value: { isAnswered: true as const, text: 'Θέλω πέντε επαναλήψεις.', usage: USAGE } }
   })
   on('prompt.fill', (_, e) => {
     world.fills.push({ text: e.text, mode: e.mode })
@@ -205,3 +222,17 @@ test('«Στείλε τη διόρθωση» ζητά από το AI τη διό
   expect(world.forks.at(-1)).toContain('διαφωνούν με το σημείο. Γράψε σε 1–2 προτάσεις ποια διόρθωση χρειάζεται')
 })
 
+
+test('«Στείλε» χωρίς προηγούμενη κλήση στο μοντέλο (μετά από resume): το συμπέρασμα έρχεται από το μοντέλο της συνεδρίας', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, conflict: 'x' }])
+  world.noFork = true
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+
+  expect(world.completes.length).toBe(1)
+  expect(world.completes[0]?.model).toBe('claude-opus-5-5')
+  expect(world.completes[0]?.prompt).toContain('διαφωνούν με το σημείο. Γράψε σε 1–2 προτάσεις ποια διόρθωση χρειάζεται')
+  expect(world.fills[0]?.text.startsWith('[3.1 «πού βρίσκεται…»] Θέλω πέντε επαναλήψεις.')).toBe(true)
+})

@@ -112,10 +112,13 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     return (
       <Box flexDirection="row" paddingLeft={b.depth * 3} {...(id === open ? { backgroundColor: OPEN_BACKGROUND } : {})}>
         {prefix}
-        <Button key={id} plain onPress={() => onOpen(id)}>
-          {runs(b.text, isTitle)}
-          {tail === '' ? [] : marked(`  ${tail}`)}
-        </Button>
+        {/* το Button δεν στενεύει μόνο του: χωρίς αυτό το Box το κείμενο αναδιπλώνεται σαν να μην υπάρχει πρόθεμα και βγαίνει έξω από το πλάτος */}
+        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+          <Button key={id} plain onPress={() => onOpen(id)}>
+            {runs(b.text, isTitle)}
+            {tail === '' ? [] : marked(`  ${tail}`)}
+          </Button>
+        </Box>
       </Box>
     )
   })

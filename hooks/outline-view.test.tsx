@@ -47,11 +47,15 @@ type Node = { type?: string; props?: Record<string, unknown>; children?: unknown
 
 const asNode = (n: unknown): Node => (typeof n === 'object' && n !== null ? (n as Node) : {})
 
-/** Το Box γραμμής που περιέχει το κουμπί `key`. */
+const isButton = (n: unknown, key: string): boolean => asNode(n).type === 'Button' && asNode(n).props?.key === key
+
+const holds = (n: unknown, key: string): boolean => isButton(n, key) || (asNode(n).children ?? []).some(c => holds(c, key))
+
+/** Το Box γραμμής του κουμπιού `key` (οι γραμμές, και μόνο αυτές, έχουν `paddingLeft`). */
 const rowOf = (n: unknown, key: string): Node | undefined => {
   const node = asNode(n)
   const kids = node.children ?? []
-  if (node.type === 'Box' && kids.some(c => asNode(c).type === 'Button' && asNode(c).props?.key === key)) {
+  if (node.type === 'Box' && node.props?.paddingLeft !== undefined && holds(node, key)) {
     return node
   }
   for (const c of kids) {
@@ -87,6 +91,20 @@ test('το πρόθεμα δεν στενεύει όταν το κείμενο �
     const prefix = asNode(rowOf(await ui.drawn(), key)?.children?.[0])
     expect(prefix.type).toBe('Box')
     expect(prefix.props?.flexShrink).toBe(0)
+  }
+  await ui.unmount()
+})
+
+test('το κείμενο του σημείου στενεύει δίπλα στο πρόθεμα, για να μη βγαίνει έξω από το πλάτος', async $ => {
+  const ui = await $.ui.mount(message(RAW))
+
+  for (const key of ['odigies', 'pou-vrisketai']) {
+    const body = asNode(rowOf(await ui.drawn(), key)?.children?.[1])
+    expect(body.type).toBe('Box')
+    expect(body.props?.flexDirection).toBe('column')
+    expect(body.props?.flexGrow).toBe(1)
+    expect(body.props?.flexShrink).toBe(1)
+    expect(isButton(body.children?.[0], key)).toBe(true)
   }
   await ui.unmount()
 })

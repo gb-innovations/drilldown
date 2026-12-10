@@ -227,10 +227,13 @@ test('το AI μαθαίνει το πλάτος του πάνελ', async ($, o
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
 const asNode = (n: unknown): Node => (typeof n === 'object' && n !== null ? (n as Node) : {})
+const holds = (n: unknown, key: string): boolean =>
+  (asNode(n).type === 'Button' && asNode(n).props?.key === key) || (asNode(n).children ?? []).some(c => holds(c, key))
+/** Το Box γραμμής του κουμπιού `key` (οι γραμμές, και μόνο αυτές, έχουν `paddingLeft`). */
 const rowOf = (n: unknown, key: string): Node | undefined => {
   const node = asNode(n)
   const kids = node.children ?? []
-  if (node.type === 'Box' && kids.some(c => asNode(c).type === 'Button' && asNode(c).props?.key === key)) {
+  if (node.type === 'Box' && node.props?.paddingLeft !== undefined && holds(node, key)) {
     return node
   }
   for (const c of kids) {
