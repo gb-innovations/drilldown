@@ -198,7 +198,7 @@ test('«Other conversations» στα αγγλικά', async ($, on) => {
 })
 
 
-test('η σύνοψη στο πάνελ ξεκινά κι αυτή με «drilldown · λεπτομέρειες»', async ($, on) => {
+test('η σύνοψη στο πάνελ ξεκινά μόνο με το κουτί « DRILLDOWN »', async ($, on) => {
   setup(on, [OLD, SELECTION])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'summary' })
@@ -207,6 +207,6 @@ test('η σύνοψη στο πάνελ ξεκινά κι αυτή με «drilld
   const first = ((await panel.drawn()) as { children?: unknown[] }).children?.[0]
   const textOf = (n: unknown): string => (typeof n === 'string' ? n : (((n ?? {}) as { children?: unknown[] }).children ?? []).map(textOf).join(''))
 
-  expect(textOf(first)).toBe('drilldown · λεπτομέρειες')
-  expect((await panel.find({ type: 'Text', text: /^drilldown$/ }))?.props.bold).toBe(true)
+  expect(textOf(first)).toBe(' DRILLDOWN ')
+  expect((await panel.find({ type: 'Text', text: /^ DRILLDOWN $/ }))?.props.backgroundColor).toBe('warning')
 })

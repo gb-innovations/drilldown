@@ -9,7 +9,8 @@ import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
 import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport } from './panel'
 import { outlinePrompt, panelFindings, type Prompted } from './prompts'
-import { NAME, refreshLang, TEXT, type Lang } from './i18n'
+import { refreshLang, TEXT, type Lang } from './i18n'
+import { OUTLINE_LABEL } from './marks'
 import { appendVersion, copyFolder, dateTime, latestVersion, mergeThreads, projectDir, readThreads } from './storage'
 
 // Οι ίδιες τιμές δηλώνονται και στο outline-view.tsx: το engine θέλει κάθε αρχείο να δηλώνει όσες διαβάζει.
@@ -122,9 +123,9 @@ async function shownOutline($: EngineInterface, text: string): Promise<Outline |
 
 const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
-/** Η γραμμή drilldown πάνω από το outline όπου ζωγραφίζει το engine (χωρίς πλήρη οθόνη, όπου τα σημεία δεν πατιούνται). */
+/** Το OUTLINE πάνω από το outline όπου ζωγραφίζει το engine (χωρίς πλήρη οθόνη: τα σημεία δεν πατιούνται, το markdown δεν έχει φόντο). */
 const staticHeader = async ($: EngineInterface): Promise<string> =>
-  `**${NAME}** · ${TEXT[(await read($, langState)).ui].outlineHeaderStatic}\n\n`
+  `**${OUTLINE_LABEL}** ${TEXT[(await read($, langState)).ui].outlineHeaderStatic}\n\n`
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -278,7 +279,7 @@ export const register: Register = on => {
       return next(e)
     }
     if (e.viewport?.isFullscreen === false) {
-      // η γραμμή drilldown στη θέση του «drilldown: » που βάζει μπροστά το Claude Code
+      // το OUTLINE στη θέση του «drilldown: » που βάζει μπροστά το Claude Code
       return next({ ...e, props: { ...e.props, text: `${await staticHeader($)}${stripMarkers(text.slice(at))}` } })
     }
 

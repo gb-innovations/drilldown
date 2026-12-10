@@ -4,7 +4,7 @@
 
 In a long session, every "is that right?" or "why?" goes into the main chat: the overview scrolls away, and the main context fills with questions the work itself does not need. drilldown moves those questions to the side. Each point of the outline opens its own discussion in a panel beside the chat, and the panel answers from the data: it checks each claim against your project files and the conversation history.
 
-![drilldown in a terminal: /outline turns the answer into numbered points; a click opens a side panel that checks the point against the files and finds the code changed after the AI read it; the fix goes back to the main chat](assets/demo.gif)
+![drilldown in a terminal: /outline turns the answer into a clickable OUTLINE of the conversation; a click opens the DRILLDOWN side panel, which checks the point against the files and confirms it; a side question is answered in the panel, and only the conclusion goes to the main chat](assets/demo.gif)
 
 ## What it does
 

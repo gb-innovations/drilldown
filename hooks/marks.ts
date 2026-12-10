@@ -42,3 +42,12 @@ export const markText = (m: Marks): string => {
 
   return m.isSent ? (text === '' ? '✓' : `${text} ✓`) : text
 }
+
+/** Οι λέξεις των κίτρινων κουτιών: πάνω από το outline και στην κορυφή του πάνελ. */
+export const OUTLINE_LABEL = 'OUTLINE'
+export const DRILLDOWN_LABEL = 'DRILLDOWN'
+/** Κίτρινο φόντο που ακολουθεί το θέμα (κίτρινο στο σκούρο, μουσταρδί στο ανοιχτό), με γράμματα που διαβάζονται πάνω του. */
+export const BADGE_BACKGROUND = 'warning' as const
+export const BADGE_TEXT = 'inverseText' as const
+/** Η λέξη του κουτιού, με ένα κενό δεξιά και αριστερά ώστε το φόντο να μοιάζει με κουτί. */
+export const badgeText = (label: string): string => ` ${label} `

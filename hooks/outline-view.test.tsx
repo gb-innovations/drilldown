@@ -190,9 +190,9 @@ test('απάντηση που δεν είναι outline μένει όπως εί
   await ui.unmount()
 })
 
-const HEADER_EL = 'drilldown · outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες'
+const HEADER_EL = ' OUTLINE  της συζήτησης · κλικ σε σημείο για drilldown'
 
-test('πάνω από το outline: «drilldown · outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες»', async ($, on) => {
+test('πάνω από το outline: κίτρινο κουτί « OUTLINE » και «της συζήτησης · κλικ σε σημείο για drilldown»', async ($, on) => {
   setup(on, [])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(message(RAW))
@@ -202,21 +202,24 @@ test('πάνω από το outline: «drilldown · outline της συζήτησ
   expect(words(root.children?.[0])).toBe('⏺ ')
   expect(words(asNode(root.children?.[1]).children?.[0])).toBe(HEADER_EL)
   expect(words(asNode(root.children?.[1]).children?.[1])).toBe('Τι κάνει ο συγγραφέας (~34′)')
-  expect((await ui.find({ type: 'Text', text: /^drilldown$/ }))?.props.bold).toBe(true)
-  expect((await ui.find({ type: 'Text', text: /^ · outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες$/ }))?.props.dimColor).toBe(true)
+  const badge = await ui.find({ type: 'Text', text: /^ OUTLINE $/ })
+  expect(badge?.props.bold).toBe(true)
+  expect(badge?.props.backgroundColor).toBe('warning')
+  expect(badge?.props.color).toBe('inverseText')
+  expect((await ui.find({ type: 'Text', text: /^ της συζήτησης · κλικ σε σημείο για drilldown$/ }))?.props.dimColor).toBe(true)
   await ui.unmount()
 })
 
-test('πάνω από το outline στα αγγλικά: «drilldown · outline of this conversation · click any point for details»', async ($, on) => {
+test('πάνω από το outline στα αγγλικά: « OUTLINE » και «of this conversation · click any point to drill down»', async ($, on) => {
   setup(on, [], {}, 'English')
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(message(RAW))
 
-  expect(words(asNode(asNode(await ui.drawn()).children?.[1]).children?.[0])).toBe('drilldown · outline of this conversation · click any point for details')
+  expect(words(asNode(asNode(await ui.drawn()).children?.[1]).children?.[0])).toBe(' OUTLINE  of this conversation · click any point to drill down')
   await ui.unmount()
 })
 
-test('το ξανατύπωμα του /outline έχει κι αυτό τη γραμμή drilldown', async $ => {
+test('το ξανατύπωμα του /outline έχει κι αυτό το κουτί OUTLINE, χωρίς «⏺ »', async $ => {
   const ui = await $.ui.mount({
     plugin: 'drilldown',
     surface: 'terminal',
@@ -225,6 +228,7 @@ test('το ξανατύπωμα του /outline έχει κι αυτό τη γρ
   })
 
   expect(words(asNode(asNode(await ui.drawn()).children?.[1]).children?.[0])).toBe(HEADER_EL)
+  expect(words(asNode(await ui.drawn()).children?.[0])).toBe('')
   await ui.unmount()
 })
 
@@ -240,8 +244,8 @@ test('σε μη-fullscreen ζωγραφίζει το engine χωρίς σχόλ�
 
   expect(shown).not.toContain('<!--')
   expect(shown).toContain('μέτρηση θολώματος')
-  // η γραμμή drilldown, χωρίς «κλικ…»: εδώ τα σημεία δεν πατιούνται
-  expect(shown.startsWith('**drilldown** · outline της συζήτησης\n\n')).toBe(true)
+  // το OUTLINE χωρίς «κλικ…»: εδώ τα σημεία δεν πατιούνται (και το markdown δεν έχει φόντο)
+  expect(shown.startsWith('**OUTLINE** της συζήτησης\n\n')).toBe(true)
   expect(shown).not.toContain('κλικ')
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
   await ui.unmount()

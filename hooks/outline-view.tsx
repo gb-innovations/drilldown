@@ -3,9 +3,9 @@ import { atom, read } from 'claude-code'
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import type { Outline, PointThread } from '../types'
-import { COUNT_COLOR, markPieces, marksFor, markText } from './marks'
+import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, markPieces, marksFor, markText, OUTLINE_LABEL } from './marks'
 import { blocks } from './parse'
-import { NAME, TEXT, type Lang } from './i18n'
+import { TEXT, type Lang } from './i18n'
 
 // Οι ίδιες τιμές με το register.tsx (το engine θέλει δήλωση σε κάθε αρχείο που τις διαβάζει).
 const threadsState = atom({ plugin: 'drilldown', key: 'threads' } as const, {} as Record<string, PointThread>, {
@@ -149,10 +149,12 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     <Box flexDirection="row" {...(columns === undefined ? {} : { width: Math.min(columns, lead.length + TEXT_COLUMNS) })}>
       <Text>{lead}</Text>
       <Box flexDirection="column">
-        {/* ότι είναι το outline της συζήτησης, από το drilldown· το ζωγραφίζει το mod, δεν μπαίνει στη συζήτηση */}
+        {/* κίτρινο κουτί OUTLINE: ότι αυτό είναι το outline της συζήτησης· το ζωγραφίζει το mod, δεν μπαίνει στη συζήτηση */}
         <Text>
-          <Text bold>{NAME}</Text>
-          <Text dimColor>{` · ${tx.outlineHeader}`}</Text>
+          <Text bold backgroundColor={BADGE_BACKGROUND} color={BADGE_TEXT}>
+            {badgeText(OUTLINE_LABEL)}
+          </Text>
+          <Text dimColor>{` ${tx.outlineHeader}`}</Text>
         </Text>
         {rows}
         {otherRow}

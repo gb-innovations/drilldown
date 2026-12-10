@@ -10,9 +10,9 @@ import { plainCell, reflow, splitMarkdown, tableWidth } from './fit'
 import { agreementOf } from './agreement'
 import { FACTS, FACTS_EN } from './facts'
 import { footerRows, textRows } from './footer'
-import { NAME, TEXT, type Lang, type Texts, type Ui } from './i18n'
+import { TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
-import { COUNT_COLOR } from './marks'
+import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL } from './marks'
 import { conclusionPrompt, verifiedPrompt, VERIFIER_PROMPT, type Prompted } from './prompts'
 import { mergeThreads, projectDir, readThreads, writeThread } from './storage'
 
@@ -906,13 +906,22 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const width = e.props.bodyColumns
   const { ui } = await read($, langState)
   const tx = TEXT[ui]
-  // ότι είναι το πάνελ του drilldown, πρώτη γραμμή σε κάθε όψη: με ένα πάνελ ανοιχτό το Claude Code δεν ζωγραφίζει τον τίτλο του
-  const header = (
-    <Text key="header">
-      <Text bold>{NAME}</Text>
-      <Text dimColor>{` · ${tx.paneHeader}`}</Text>
+  // κίτρινο κουτί DRILLDOWN, πρώτη γραμμή σε κάθε όψη (με ένα πάνελ ανοιχτό το Claude Code δεν ζωγραφίζει τον τίτλο του)·
+  // δίπλα του, όταν είναι ανοιχτό σημείο, «λεπτομέρειες για αυτό το σημείο»
+  const badge = (
+    <Text key="badge" bold backgroundColor={BADGE_BACKGROUND} color={BADGE_TEXT}>
+      {badgeText(DRILLDOWN_LABEL)}
     </Text>
   )
+  const header = (withText: boolean) =>
+    withText ? (
+      <Text key="header">
+        {badge}
+        <Text dimColor>{` ${tx.paneHeader}`}</Text>
+      </Text>
+    ) : (
+      badge
+    )
   // τελείες που κινούνται όπου υπάρχει Client (τερματικό, desktop)· αλλού σταθερό «…»
   const waiting = (key: string, text: string) =>
     'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
@@ -923,7 +932,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   if (id === null) {
     return (
       <Box flexDirection="column">
-        {header}
+        {header(false)}
         <Text dimColor>{tx.clickPoint}</Text>
       </Box>
     )
@@ -937,7 +946,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
 
     return (
       <Box flexDirection="column">
-        {header}
+        {header(false)}
         <Text bold>{tx.oldPoints}</Text>
         <Text>{plain(point.text)}</Text>
         <Text> </Text>
@@ -1151,7 +1160,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   return (
     <Box key="body" flexDirection="column" minHeight={docked ? at + bodyRows : 0} {...ground}>
       <Box key="column" flexDirection="column" width={column}>
-        {header}
+        {header(true)}
         {crumb === '' ? [] : [<Text dimColor>{`${crumb} ›`}</Text>]}
         <Text bold>{title}</Text>
         <Text> </Text>

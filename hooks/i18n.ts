@@ -35,16 +35,13 @@ export async function refreshLang($: EngineInterface): Promise<void> {
   await update($, langState, () => lang)
 }
 
-/** Το όνομα του mod, όπως φαίνεται στην οθόνη (πάνω από το outline και στην κορυφή του πάνελ). */
-export const NAME = 'drilldown'
-
 export type Texts = {
   paneTitle: string
-  /** μετά το «drilldown · » πάνω από το outline, όπου τα σημεία πατιούνται */
+  /** δίπλα στο κουτί OUTLINE πάνω από το outline, όπου τα σημεία πατιούνται */
   outlineHeader: string
   /** το ίδιο όπου τα σημεία δεν πατιούνται (χωρίς πλήρη οθόνη) */
   outlineHeaderStatic: string
-  /** μετά το «drilldown · » στην κορυφή του πάνελ */
+  /** δίπλα στο κουτί DRILLDOWN στην κορυφή του πάνελ, όταν είναι ανοιχτό σημείο */
   paneHeader: string
   clickPoint: string
   oldPoints: string
@@ -106,9 +103,9 @@ const counted = (parts: [number, string, string][]): string =>
 export const TEXT: Record<Ui, Texts> = {
   el: {
     paneTitle: 'Λεπτομέρειες',
-    outlineHeader: 'outline της συζήτησης · κλικ σε σημείο για λεπτομέρειες',
-    outlineHeaderStatic: 'outline της συζήτησης',
-    paneHeader: 'λεπτομέρειες',
+    outlineHeader: 'της συζήτησης · κλικ σε σημείο για drilldown',
+    outlineHeaderStatic: 'της συζήτησης',
+    paneHeader: 'λεπτομέρειες για αυτό το σημείο',
     clickPoint: 'Πάτησε ένα σημείο του outline.',
     oldPoints: 'Παλιά σημεία',
     noOldPoints: 'Κανένα παλιό σημείο με συζήτηση.',
@@ -160,9 +157,9 @@ export const TEXT: Record<Ui, Texts> = {
   },
   en: {
     paneTitle: 'Details',
-    outlineHeader: 'outline of this conversation · click any point for details',
-    outlineHeaderStatic: 'outline of this conversation',
-    paneHeader: 'details',
+    outlineHeader: 'of this conversation · click any point to drill down',
+    outlineHeaderStatic: 'of this conversation',
+    paneHeader: 'details on this point',
     clickPoint: 'Click a point in the outline.',
     oldPoints: 'Old points',
     noOldPoints: 'No old points with a discussion.',
