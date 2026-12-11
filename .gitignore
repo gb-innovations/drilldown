@@ -1,0 +1,13 @@
+.DS_Store
+*.log
+*~
+*.swp
+node_modules/
+# Types the Claude Code engine writes beside the mod at every load
+**/.claude-plugin/types/
+.mcpb-cache/
+settings.local.json
+# Local only: instructions for Claude, superpowers workspaces, the tools that make the demo GIF
+CLAUDE.local.md
+.superpowers/
+demo-tools/
