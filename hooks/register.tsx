@@ -61,7 +61,7 @@ async function loadState($: EngineInterface): Promise<void> {
 }
 
 /**
- * Recomputes the ✓. Whatever is in the history is marked `sent` in the point's file.
+ * Recomputes which points were sent (one of the two sources of the ✓). Whatever is in the history is marked `sent` in the point's file.
  * After a summary the history no longer has the message, so the file counts; without a summary,
  * a `sent` that is missing from the history means a rewind, and it is removed.
  */

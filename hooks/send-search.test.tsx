@@ -182,6 +182,74 @@ test('the ✓ stays after /compact and resume, goes away only on rewind', async 
   expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).sent).toBeUndefined()
 })
 
+/** The point's row on the outline, with its marks. */
+const mark = async (ui: { find: (q: never) => Promise<{ text: string } | undefined> }) =>
+  (await ui.find({ type: 'Button', key: 'pou-vrisketai' } as never))?.text
+
+test('"OK" puts ✓ on the outline', async ($, on) => {
+  setup(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  expect(await mark(ui)).not.toContain('✓')
+
+  await (await $.ui.mount(pane)).press({ key: 'ok' })
+
+  expect(await mark(ui)).toContain('✓')
+  expect(await mark(ui)).not.toContain('⚑')
+})
+
+test('a closed point: reopening keeps the ✓, a question removes it, "OK" after the answer brings it back', async ($, on) => {
+  setup(on, [{ ...THREAD, flag: 'ok' }])
+  const { reportOf } = agents(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  expect(await mark(ui)).toContain('✓')
+  await ui.press({ key: 'pou-vrisketai' })
+  expect(await mark(ui)).toContain('✓')
+
+  const panel = await $.ui.mount(pane)
+  await panel.input({ key: 'q', text: 'και τώρα;' })
+  expect(await mark(ui)).not.toContain('✓')
+  expect(await mark(ui)).toContain('⚑ «και τώρα;»')
+
+  await $.agent.report(reportOf(0, 'Ναι.\nΣΥΜΦΩΝΙΑ: ναι'))
+  await panel.press({ key: 'ok' })
+  expect(await mark(ui)).toContain('✓')
+})
+
+test('a question after a sent message removes the ✓', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, flag: 'none' }])
+  agents(on)
+  world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  expect(await mark(ui)).toContain('✓')
+  await ui.press({ key: 'pou-vrisketai' })
+
+  await (await $.ui.mount(pane)).input({ key: 'q', text: 'και τώρα;' })
+
+  expect(await mark(ui)).not.toContain('✓')
+  expect(await mark(ui)).toContain('⚑')
+})
+
+test('"OK" while the answer runs, then the answer disagrees: ⚠ and no ✓', async ($, on) => {
+  setup(on)
+  const { reportOf } = agents(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+  await panel.input({ key: 'q', text: 'σωστό;' })
+  await panel.press({ key: 'ok' })
+  expect(await mark(ui)).toContain('✓')
+
+  await $.agent.report(reportOf(0, 'Όχι ακριβώς.\nΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια'))
+
+  expect(await mark(ui)).toContain('⚠')
+  expect(await mark(ui)).not.toContain('✓')
+})
+
 const conflictOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).conflict
 
 test('an answer whose agreement line says no puts ⚠ on the outline, a line in the panel and "Send the fix"', async ($, on) => {
