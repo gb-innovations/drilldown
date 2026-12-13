@@ -7,7 +7,8 @@ node_modules/
 **/.claude-plugin/types/
 .mcpb-cache/
 settings.local.json
-# Local only: instructions for Claude, superpowers workspaces, the tools that make the demo GIF
+# Local only: instructions for Claude, superpowers workspaces, designs and plans, the tools that make the demo GIF
 CLAUDE.local.md
 .superpowers/
+docs/superpowers/
 demo-tools/
