@@ -3,6 +3,8 @@
 import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
+import { compactNumber } from './progress'
+
 export type Ui = 'el' | 'en'
 /** `name`: the value of the setting as the user writes it ('' when missing); `ui`: the language of the fixed texts. */
 export type Lang = { name: string; ui: Ui }
@@ -55,6 +57,10 @@ export type Texts = {
   placeholder: string
   writing: string
   searching: string
+  /** the tokens of the wait's line, e.g. "12.3k tokens" */
+  tokens: (n: number) => string
+  /** the tool uses of the wait's line, e.g. "7 tool uses" */
+  toolUses: (n: number) => string
   whileYouWait: string
   disagree: (reason: string) => string
   defaultReason: string
@@ -118,6 +124,8 @@ export const TEXT: Record<Ui, Texts> = {
     placeholder: 'γράψε σχόλιο ή ερώτηση…',
     writing: 'γράφει',
     searching: 'Ψάχνω και ελέγχω',
+    tokens: n => `${compactNumber(n, ',')} tokens`,
+    toolUses: n => (n === 1 ? '1 χρήση εργαλείου' : `${n} χρήσεις εργαλείων`),
     whileYouWait: 'Όσο περιμένεις, ένα fact για την αρχαία Ρώμη:',
     disagree: reason => `⚠ Τα δεδομένα διαφωνούν: ${reason}`,
     defaultReason: 'τα δεδομένα διαφωνούν με το σημείο',
@@ -172,6 +180,8 @@ export const TEXT: Record<Ui, Texts> = {
     placeholder: 'write a comment or question…',
     writing: 'writing',
     searching: 'Searching and checking',
+    tokens: n => `${compactNumber(n, '.')} tokens`,
+    toolUses: n => (n === 1 ? '1 tool use' : `${n} tool uses`),
     whileYouWait: 'While you wait, a fact about ancient Rome:',
     disagree: reason => `⚠ The data disagree: ${reason}`,
     defaultReason: 'the data disagree with the point',
