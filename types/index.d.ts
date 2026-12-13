@@ -66,6 +66,8 @@ declare module 'claude-code' {
       folds: Record<string, string[]>
       /** point → items that arrived while the panel showed another point */
       fresh: Record<string, string[]>
+      /** point → the question the panel did not take: drawn again in its field */
+      unsent: Record<string, string>
       work: Record<
         string,
         {

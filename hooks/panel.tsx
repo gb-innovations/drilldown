@@ -1,7 +1,7 @@
 // The "Details" panel: explanation of a point and questions, with the session's AI (fork).
 // Nothing from here goes into the conversation; everything is written to the point's file.
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, RenderInput } from 'claude-code'
+import type { EngineInterface, RenderInput, Timer } from 'claude-code'
 
 import type { Outline, OutlinePoint, PointThread, Turn } from '../types'
 import { lastOutline } from './history'
@@ -90,6 +90,8 @@ const foldsState = atom({ plugin: 'drilldown', key: 'folds' } as const, {} as Re
 /** Point → items that arrived while the panel showed another point: they open when you go back to it. */
 const freshState = atom({ plugin: 'drilldown', key: 'fresh' } as const, {} as Record<string, string[]>)
 const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, { id: string; kind: WorkKind; fact?: number; wait?: number }>)
+/** Point → the question the panel did not take: drawn again in its field, so the user does not type it again. */
+const unsentState = atom({ plugin: 'drilldown', key: 'unsent' } as const, {} as Record<string, string>)
 
 /** Panel work in the background: an explanation or an answer from the data. */
 type WorkKind = 'explain' | 'answer'
@@ -381,6 +383,75 @@ export async function toggleFold($: EngineInterface, id: string, key: string): P
 /** A little more than one paint of the panel in the terminal (up to 30 per second). */
 const REDRAW_MS = 80
 
+/**
+ * Keeping a refused question in the field. On Enter the terminal empties the field, and it puts a text back only when
+ * the `value` the panel draws changes. So when the field already showed the same text, the unsent text is emptied
+ * first and written back only after a render has drawn the empty field (`renderPanel` starts the timer): two writes
+ * in a row fold into one paint, and a fixed timer is too early when the panel draws slowly (measured in a terminal,
+ * 13/12/2026: from 60 ms of drawing on, the text was lost on the second Enter).
+ */
+/** Point → the field's value as the last render drew it. */
+const drawnUnsent = new Map<string, string>()
+/** Point → a text to write back once a render has drawn the empty field. */
+const backAfterPaint = new Map<string, string>()
+/** Point → the timer that writes the text back; a newer Enter cancels it. */
+const backTimers = new Map<string, Timer>()
+
+/** A newer Enter: a text still waiting to go back into the field is dropped. */
+function dropWriteBack(id: string): void {
+  backAfterPaint.delete(id)
+  backTimers.get(id)?.cancel()
+  backTimers.delete(id)
+}
+
+/** The field is drawn empty. Never throws. */
+async function clearUnsent($: EngineInterface, id: string): Promise<void> {
+  try {
+    await update($, unsentState, s => Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)))
+  } catch {
+    // the text would only stay in the field: nothing stops because of it
+  }
+}
+
+async function writeUnsent($: EngineInterface, id: string, text: string): Promise<void> {
+  await update($, unsentState, s => ({ ...s, [id]: text }))
+}
+
+/** A refused question goes back into the field: at once, or after a render of the empty field (see above). Never throws. */
+async function keepUnsent($: EngineInterface, id: string, text: string): Promise<void> {
+  try {
+    if ((drawnUnsent.get(id) ?? '') !== text) {
+      await writeUnsent($, id, text)
+      return
+    }
+    backAfterPaint.set(id, text)
+    await clearUnsent($, id)
+  } catch {
+    // the text is lost, as before this was kept
+  }
+}
+
+/** Called by `renderPanel` with the value it draws: records it and, over an empty field, starts a waiting write-back. */
+function drewUnsent($: EngineInterface, id: string, value: string): void {
+  drawnUnsent.set(id, value)
+  const text = backAfterPaint.get(id)
+  if (value !== '' || text === undefined) {
+    return
+  }
+  backAfterPaint.delete(id)
+  try {
+    backTimers.set(
+      id,
+      $.clock.after(REDRAW_MS, () => {
+        backTimers.delete(id)
+        void writeUnsent($, id, text).catch(() => undefined)
+      }),
+    )
+  } catch {
+    // no clock (tests without one): the text is lost, as before this was kept
+  }
+}
+
 async function reveal($: EngineInterface, id: string, to: 'start' | 'end' | number | { key: string }): Promise<void> {
   try {
     if ((await read($, openState)) !== id) {
@@ -533,17 +604,25 @@ export async function drillCommand($: EngineInterface, args: string): Promise<st
 
 /** Comment or question in the panel: a `⚑` is added and the AI answers. With no conversation yet, the question starts it. */
 export async function ask($: EngineInterface, id: string, text: string): Promise<void> {
+  dropWriteBack(id)
   const question = text.trim()
   if (question === '') {
+    await clearUnsent($, id)
     return
   }
+  // Every refusal below, before the question is written, keeps the text in the field (`keepUnsent`). Refusals
+  // after it is written (in `startWork`) do not: the question is already in the conversation with its ⚑.
   if (!claim(id)) {
     $.ui.toast((await textsOf($)).waitFirst)
+    await keepUnsent($, id, text)
     return
   }
   try {
+    // first, so that a refused Enter at the same moment writes its text after this
+    await clearUnsent($, id)
     if (await running($, id)) {
       $.ui.toast((await textsOf($)).waitFirst)
+      await keepUnsent($, id, text)
       return
     }
     const outline = lastOutline(await $.session.messages())
@@ -551,6 +630,7 @@ export async function ask($: EngineInterface, id: string, text: string): Promise
     const base = (await read($, threadsState))[id] ?? (outline !== null && point !== undefined ? newThread(outline, point) : undefined)
     if (outline === null || outline.folder === null || base === undefined) {
       await fail($, id, (await textsOf($)).gone)
+      await keepUnsent($, id, text)
       return
     }
     await update($, failureState, () => null)
@@ -559,6 +639,7 @@ export async function ask($: EngineInterface, id: string, text: string): Promise
       const full = (await textsOf($)).full
       $.ui.toast(full)
       await fail($, id, full)
+      await keepUnsent($, id, text)
       return
     }
     await changeThread($, outline.folder, id, t => {
@@ -976,6 +1057,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const isBusy = (await read($, busyState)) === id
   const failure = await read($, failureState)
   const job = Object.values(await read($, workState)).find(w => w.id === id)
+  const unsent = (await read($, unsentState))[id] ?? ''
   const isWorking = job !== undefined
   const title = point === undefined ? (t?.label ?? id) : `${point.path === '' ? '' : `${point.path} `}${plain(point.text)}`
   const crumb = t?.crumb.split(' › ').slice(0, -1).join(' › ') ?? ''
@@ -1001,7 +1083,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const at = Math.max(0, e.props.scroll.offset)
   const { bodyRows } = e.props.scroll
   const rows = footerRows(labels, width)
-  const input = <Input key="q" placeholder={tx.placeholder} onSubmit={value => ask($, id, value)} />
+  const input = <Input key="q" placeholder={tx.placeholder} value={unsent} onSubmit={value => ask($, id, value)} />
   // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
@@ -1165,6 +1247,9 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
 
     return [line, ...body(head, first, last)]
   }
+
+  // last, once nothing more is read: a waiting write-back starts after this drawing of the empty field
+  drewUnsent($, id, unsent)
 
   return (
     <Box key="body" flexDirection="column" minHeight={docked ? at + bodyRows : 0} {...ground}>

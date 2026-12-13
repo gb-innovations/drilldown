@@ -194,6 +194,114 @@ test('two Enters at once: one question is written, one agent', async ($, on) => 
   expect(world.toasts).toContain('Περίμενε πρώτα την απάντηση.')
 })
 
+/** The text the panel's question field is drawn with. */
+const fieldOf = async (panel: { find: (q: { type: string; key: string }) => Promise<{ props: Record<string, unknown> } | undefined> }) =>
+  (await panel.find({ type: 'Input', key: 'q' }))?.props.value
+
+/** A point whose explanation is still being checked, the panel open on it, and a question refused meanwhile. */
+const refusedWhileChecking = async ($: Engine, on: On) => {
+  const world = setup(on)
+  const team = agents(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+  await panel.input({ key: 'q', text: 'γιατί;' })
+
+  return { world, team, ui, panel }
+}
+
+test('a question while a check runs stays in the field', async ($, on) => {
+  const { world, team, panel } = await refusedWhileChecking($, on)
+
+  expect(world.toasts).toContain('Περίμενε πρώτα την απάντηση.')
+  expect(await fieldOf(panel)).toBe('γιατί;')
+  expect(team.spawns.length).toBe(1)
+  expect(world.disk.get(FILE) ?? '').not.toContain('γιατί;')
+})
+
+test('Enter again on the same refused text: the field empties, then the text comes back', async ($, on) => {
+  const { world, panel } = await refusedWhileChecking($, on)
+
+  await panel.input({ key: 'q', text: 'γιατί;' })
+  expect(await fieldOf(panel)).toBe('')
+
+  await world.clock.advance(100)
+  expect(await fieldOf(panel)).toBe('γιατί;')
+})
+
+test('two checks already run: the question stays in the field', async ($, on) => {
+  const world = setup(on)
+  const { spawns } = agents(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'odigies' })
+  await ui.press({ key: 'metra' })
+  await ui.press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+
+  await panel.input({ key: 'q', text: 'γιατί;' })
+
+  expect(await fieldOf(panel)).toBe('γιατί;')
+  expect(world.toasts).toContain('Τρέχουν ήδη δύο έλεγχοι· περίμενε να τελειώσει ένας.')
+  expect(spawns.length).toBe(2)
+  expect(world.disk.get(FILE) ?? '').not.toContain('γιατί;')
+})
+
+test('two Enters at once: the refused one stays in the field', async ($, on) => {
+  const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+
+  await Promise.all([panel.input({ key: 'q', text: 'πρώτη;' }), panel.input({ key: 'q', text: 'δεύτερη;' })])
+
+  const sent = threadOn(world).turns.filter(t => t.who === 'user')
+  expect(sent.length).toBe(1)
+  expect(await fieldOf(panel)).toBe(sent[0]?.text === 'πρώτη;' ? 'δεύτερη;' : 'πρώτη;')
+})
+
+test('the kept question belongs to its point and goes once it is sent', async ($, on) => {
+  const { team, ui, panel } = await refusedWhileChecking($, on)
+
+  await ui.press({ key: 'metra' })
+  expect(await fieldOf(panel)).toBe('')
+  await ui.press({ key: 'pou-vrisketai' })
+  expect(await fieldOf(panel)).toBe('γιατί;')
+
+  await $.agent.report(team.reportOf(0, 'Εξήγηση.\nΣΥΜΦΩΝΙΑ: ναι'))
+  await panel.input({ key: 'q', text: 'γιατί;' })
+  expect(team.spawns.some(s => s.description.startsWith('drilldown: απάντηση για'))).toBe(true)
+  expect(await fieldOf(panel)).toBe('')
+
+  await ui.press({ key: 'metra' })
+  await ui.press({ key: 'pou-vrisketai' })
+  expect(await fieldOf(panel)).toBe('')
+})
+
+test('a newer Enter cancels a waiting write-back', async ($, on) => {
+  const { world, team, panel } = await refusedWhileChecking($, on)
+  await panel.input({ key: 'q', text: 'γιατί;' })
+
+  await $.agent.report(team.reportOf(0, 'Εξήγηση.\nΣΥΜΦΩΝΙΑ: ναι'))
+  await panel.input({ key: 'q', text: 'δεύτερη;' })
+  await world.clock.advance(100)
+
+  expect(await fieldOf(panel)).toBe('')
+})
+
+test('an empty Enter drops the kept question', async ($, on) => {
+  const { ui, panel } = await refusedWhileChecking($, on)
+
+  await panel.input({ key: 'q', text: '' })
+  expect(await fieldOf(panel)).toBe('')
+
+  await ui.press({ key: 'metra' })
+  await ui.press({ key: 'pou-vrisketai' })
+  expect(await fieldOf(panel)).toBe('')
+})
+
 test('"Send" while a check is running: toast, the ⚑ stays', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
