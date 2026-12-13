@@ -135,3 +135,40 @@ Spec section: "Part 2". Starts from the branch with Task 1 committed, on `main` 
   Run: `tsc -p /Users/ias/.claude/jobs/5ac5fa69/tmp/tc/tsconfig.json` → no output, exit 0.
 
 - [x] **Step 5: Commit** `hooks/history.ts`, `hooks/history.test.tsx`, `hooks/register.tsx`, `hooks/panel.tsx`, `hooks/send-search.test.tsx`, and this plan and the spec, with the message `"Send" closes the point when the message arrives, not when the field fills`.
+
+---
+
+### Task 3: "OK" reads `✓ Κλειστό` while closed; marks for selections and old points
+
+Spec section: "Part 3" (revised after review: the title is off screen after "OK", so the state goes on the always
+visible "OK" button). Branch `ok-check-mark-2` from `main` 72499a9 (0.9.6). Test count before: 293.
+
+**Files:**
+- Modify: `hooks/i18n.ts` (`Texts.closed: string`; el `'✓ Κλειστό'`, en `'✓ Closed'`)
+- Modify: `hooks/panel.tsx` (add `sentState` next to the other atoms; read it before the summary view's early return; "Old points" list; `labels[1]`)
+- Modify: `hooks/outline-view.tsx` ("Other conversations" row: marks and `flexWrap="wrap"`)
+- Test: `hooks/send-search.test.tsx`, `hooks/drill-summary.test.tsx`
+
+**Interfaces:**
+- Consumes: `marksFor`, `markText`, `markPieces`, `COUNT_COLOR` from `hooks/marks.ts`; `atom({ plugin: 'drilldown', key: 'sent' } as const, [] as string[])` (as in `register.tsx`).
+- `labels[1] = marksFor(t, sent.includes(id)).isDone ? tx.closed : tx.ok` (the Button `ok` draws `labels[1]`, so `footerRows` measures it).
+- Lists: label, two spaces, then `markPieces(markText(marksFor(x, sent.includes(x.id))))`, count pieces in `COUNT_COLOR`, the rest dim (as `marked`, `outline-view.tsx:54`). Outline row keeps `«label» ` before and `'  '` after.
+
+- [x] **Step 1: Write the failing tests**
+
+  `hooks/send-search.test.tsx` (`full = { ...pane, props: { ...pane.props, placement: 'full' as const } }`; `okText = async (p) => (await p.find({ type: 'Button', key: 'ok' } as never))?.text`, typed like `mark`):
+  1. `'"OK" in full window: the button reads ✓ Κλειστό'`: `setup(on)`; press the point; mount `full`; `okText` is `'Εντάξει, δεν χρειάζεται αλλαγή'`; press `ok`; `okText` is `'✓ Κλειστό'`.
+  2. `'a question reopens: the button reads OK again'`: `setup(on, [{ ...THREAD, flag: 'ok' }])`; `agents(on)`; press the point; mount `pane`; `okText` `'✓ Κλειστό'`; input `'και τώρα;'`; `okText` `'Εντάξει, δεν χρειάζεται αλλαγή'`.
+
+  `hooks/drill-summary.test.tsx`:
+  3. `'a selection with a question shows ⚑ in "Other conversations", ◆N stays yellow'`: `setup(on, [SELECTION])`; button `epilogi-7-12` text contains `'«7–12′» ◆2'` and `'⚑ «γιατί;»'`; the Text `/^◆2$/` has `color` `'warning'`.
+  4. `'a selection marked OK shows ✓ in "Other conversations"'`: `setup(on, [{ ...SELECTION, flag: 'ok' }])`; text contains `'✓'`, not `'⚑'`.
+  5. `'an old point marked OK shows ✓ in the panel\'s "Old points"'`: `setup(on, [{ ...OLD, flag: 'ok' }])`; press `summary`; button `palio-simeio` text contains `'✓'`; Text `/^◆1$/` `color` `'warning'`.
+
+- [x] **Step 2: Run the tests to see them fail** — tests 1–5 fail. `claude plugin test .`
+
+- [x] **Step 3: Implement** as in Interfaces.
+
+- [x] **Step 4: Run all checks** — `claude plugin test .` → 298 pass (293 + 5), 0 fail; `claude plugin validate .` → `✔ Validation passed`; `tsc -p <job tmp>/tc/tsconfig.json` → exit 0.
+
+- [x] **Step 5: Commit** code, tests, spec and plan on `ok-check-mark-2`: `"OK reads ✓ Closed while closed; selections and old points show their marks"`. No version bump.

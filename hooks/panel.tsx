@@ -12,7 +12,7 @@ import { FACTS, FACTS_EN } from './facts'
 import { footerRows, textRows } from './footer'
 import { TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
-import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL } from './marks'
+import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL, markPieces, marksFor, markText } from './marks'
 import { forgetUses, progressLine, usesOf, WORST } from './progress'
 import { conclusionPrompt, verifiedPrompt, VERIFIER_PROMPT, type Prompted } from './prompts'
 import { mergeThreads, projectDir, readThreads, writeThread } from './storage'
@@ -95,6 +95,8 @@ type Job = { id: string; kind: WorkKind; fact?: number; wait?: number; started?:
 const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, Job>)
 /** Point → the question the panel did not take: drawn again in its field, so the user does not type it again. */
 const unsentState = atom({ plugin: 'drilldown', key: 'unsent' } as const, {} as Record<string, string>)
+/** The points sent to the main chat (kept by register.tsx): with "OK", one of the two ways a point is closed. */
+const sentState = atom({ plugin: 'drilldown', key: 'sent' } as const, [] as string[])
 
 /** Panel work in the background: an explanation or an answer from the data. */
 type WorkKind = 'explain' | 'answer'
@@ -1090,8 +1092,14 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   }
   const threads = await read($, threadsState)
   const t = threads[id]
+  const sent = await read($, sentState)
   const outline = await read($, outlineState)
   const point = outline?.points.find(p => p.id === id)
+  // the marks of a point (⚠ ◆N ⚑ ✓), as on its row in the outline: ◆N in its own color, the rest dim
+  const marksOf = (x: PointThread) =>
+    markPieces(markText(marksFor(x, sent.includes(x.id)))).map(p =>
+      p.isCount ? <Text color={COUNT_COLOR}>{p.text}</Text> : <Text dimColor>{p.text}</Text>,
+    )
   if (point?.kind === 'summary') {
     const old = Object.values(threads).filter(x => !x.id.startsWith('epilogi-') && !(outline?.points.some(p => p.id === x.id) ?? false))
 
@@ -1105,7 +1113,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
           ? [<Text dimColor>{tx.noOldPoints}</Text>]
           : old.map(x => (
               <Button key={x.id} plain onPress={() => openPoint($, x.id)}>
-                {[<Text>{`${x.path === '' ? '' : `${x.path} `}${x.label}  `}</Text>, <Text color={COUNT_COLOR}>{`◆${x.turns.length}`}</Text>]}
+                {[<Text>{`${x.path === '' ? '' : `${x.path} `}${x.label}  `}</Text>, ...marksOf(x)]}
               </Button>
             ))}
         <Text> </Text>
@@ -1133,7 +1141,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // The bottom part: at the side it always stays on the last visible lines; elsewhere at the end, as before.
   const labels = [
     t?.conflict === undefined ? tx.send : tx.sendFix,
-    tx.ok,
+    // the bottom row is always on screen (the title is not, after "OK" scrolls to the end): it says the point is closed
+    t !== undefined && marksFor(t, sent.includes(id)).isDone ? tx.closed : tx.ok,
     ...(canResize ? [isFull ? tx.shrink : tx.expand] : []),
     tx.close,
   ]

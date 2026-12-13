@@ -134,11 +134,12 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     others.length === 0
       ? []
       : [
-          <Box flexDirection="row">
+          // wraps: with their marks (⚑ «…», ✓) two entries can pass the width
+          <Box flexDirection="row" flexWrap="wrap">
             <Text dimColor>{tx.otherConversations}</Text>
             {others.map(t => (
               <Button key={t.id} plain onPress={() => onOpen(t.id)}>
-                {[<Text>{`«${t.label}» `}</Text>, <Text color={COUNT_COLOR}>{`◆${t.turns.length}`}</Text>, <Text>{'  '}</Text>]}
+                {[<Text>{`«${t.label}» `}</Text>, ...marked(markText(marksFor(t, sent.includes(t.id)))), <Text>{'  '}</Text>]}
               </Button>
             ))}
           </Box>,

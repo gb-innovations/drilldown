@@ -149,6 +149,39 @@ test('the "Άλλες συζητήσεις" line shows the selections', async ($
   expect((await ui.find({ type: 'Button', key: 'epilogi-7-12' }))?.text).toContain('«7–12′» ◆2')
 })
 
+test('a selection with a question shows ⚑ in "Other conversations", ◆N stays yellow', async ($, on) => {
+  setup(on, [SELECTION])
+  await $.session.start(start)
+
+  const ui = await $.ui.mount(outline)
+
+  const text = (await ui.find({ type: 'Button', key: 'epilogi-7-12' }))?.text
+  expect(text).toContain('«7–12′» ◆2')
+  expect(text).toContain('⚑ «γιατί;»')
+  expect((await ui.find({ type: 'Text', text: /^◆2$/ }))?.props.color).toBe('warning')
+})
+
+test('a selection marked OK shows ✓ in "Other conversations"', async ($, on) => {
+  setup(on, [{ ...SELECTION, flag: 'ok' }])
+  await $.session.start(start)
+
+  const text = (await (await $.ui.mount(outline)).find({ type: 'Button', key: 'epilogi-7-12' }))?.text
+
+  expect(text).toContain('✓')
+  expect(text).not.toContain('⚑')
+})
+
+test('an old point marked OK shows ✓ in the panel\'s "Old points"', async ($, on) => {
+  setup(on, [{ ...OLD, flag: 'ok' }])
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'summary' })
+
+  const panel = await $.ui.mount(pane)
+
+  expect((await panel.find({ type: 'Button', key: 'palio-simeio' }))?.text).toContain('✓')
+  expect((await panel.find({ type: 'Text', text: /^◆1$/ }))?.props.color).toBe('warning')
+})
+
 test('the summary shows old points with a conversation and reopens them', async ($, on) => {
   const world = setup(on, [OLD, SELECTION])
   await $.session.start(start)

@@ -83,13 +83,30 @@ Files: `hooks/panel.tsx` (`sendToMain` loses its flag write), `hooks/register.ts
 the points the new message names, before `refreshSent`), `hooks/history.ts` (one shared test for "this text names
 this point's file", used by `sentIds` and the new step).
 
+## Part 3: `✓` in the panel, and marks for selections and old points
+
+Added on 2026-12-13 at the user's request (the two limits Part 1 had left open).
+
+1. **The panel's "OK" button says `✓ Closed` while the point is closed.** With the panel in full window the outline
+   is hidden, so "OK" showed nothing until the panel was closed. The title is no place for it: "OK" scrolls the panel
+   to its end, so the title is usually off screen, and in the panel `✓` already starts the "the data agree" line. The
+   bottom row of buttons is always on screen, so the "OK" button's label becomes `✓ Κλειστό` (`✓ Closed`) when the
+   point is closed by the outline's rule (`marksFor(t, isSent).isDone`): after "OK" and after a sent message; back to
+   "OK, no change needed" after a taken question. Pressing it again is harmless (it marks the point OK).
+2. **Selections and old points get the same marks as points.** They are listed with `◆N` only in two places: the
+   outline's "Other conversations" row (selections, and old points when there is no summary line) and the panel's
+   "Old points" list (opened from the summary line). Both now show `markText(marksFor(t, isSent))` in place of the
+   bare `◆N`: `⚠`, `◆N` (still yellow), `⚑ «…»`, `✓`, as on a point's row.
+
+   The "Other conversations" row wraps (`flexWrap="wrap"`): with marks its entries are longer and two of them would
+   pass the width.
+
+Files: `hooks/panel.tsx` ("OK" label; "Old points" list; reads the `sent` atom, already in the contract),
+`hooks/i18n.ts` (`closed`: `✓ Κλειστό` / `✓ Closed`), `hooks/outline-view.tsx` ("Other conversations" row).
+
 ## Known limits (out of scope)
 
 - Rewind of a sent message whose point had a question (`flag` was `draft`, now `none`): neither `⚑` nor `✓`, as today.
-- Selections (`epilogi-…`) and discussions whose point left the outline are drawn in the "Other conversations" row
-  with `◆N` only, no marks; they get no `✓` from either button, as today.
-- With the panel in full window the outline is hidden, so "OK" still shows nothing until the panel is closed. A sign
-  inside the panel needs `panel.tsx`; follow-up.
 
 ## Tests
 
@@ -106,6 +123,10 @@ this point's file", used by `sentIds` and the new step).
   closes it too; a message from a subagent, or an `isMeta` row, naming the file closes nothing; "OK" then "Send" then
   the message arriving keeps `flag=ok`.
 - `hooks/history.test.tsx`: the shared file test keeps refusing a file name that is the ending of another.
+- Part 3: the "OK" button reads `✓ Κλειστό` after "OK" in full window and after a sent message, and "OK, no change
+  needed" again after a question; a
+  selection marked OK shows `✓` in the "Other conversations" row, and one with a question shows `⚑ «…»` there; an old
+  point marked OK shows `✓` in the panel's "Old points" list; `◆N` keeps its yellow in both lists.
 
 ## Other work in progress
 

@@ -417,3 +417,35 @@ test('"Send" with no earlier call to the model (after resume): the conclusion co
   expect(world.completes[0]?.prompt).toContain('disagree with the point. Write in 1–2 sentences what correction is needed')
   expect(world.fills[0]?.text.startsWith('[3.1 «πού βρίσκεται…»] Θέλω πέντε επαναλήψεις.')).toBe(true)
 })
+
+const full = { ...pane, props: { ...pane.props, placement: 'full' as const } }
+
+/** The label of the panel's "OK" button. */
+const okText = async (panel: { find: (q: never) => Promise<{ text: string } | undefined> }) =>
+  (await panel.find({ type: 'Button', key: 'ok' } as never))?.text
+
+test('"OK" in full window: the button reads ✓ Κλειστό', async ($, on) => {
+  setup(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(full)
+  expect(await okText(panel)).toBe('Εντάξει, δεν χρειάζεται αλλαγή')
+
+  await panel.press({ key: 'ok' })
+
+  expect(await okText(panel)).toBe('✓ Κλειστό')
+})
+
+test('a question reopens: the button reads OK again', async ($, on) => {
+  setup(on, [{ ...THREAD, flag: 'ok' }])
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+  expect(await okText(panel)).toBe('✓ Κλειστό')
+
+  await panel.input({ key: 'q', text: 'και τώρα;' })
+
+  expect(await okText(panel)).toBe('Εντάξει, δεν χρειάζεται αλλαγή')
+})
+

@@ -54,6 +54,8 @@ export type Texts = {
   send: string
   sendFix: string
   ok: string
+  /** The "OK" button while the point is closed (sent or marked OK, no question since). */
+  closed: string
   placeholder: string
   writing: string
   searching: string
@@ -121,6 +123,7 @@ export const TEXT: Record<Ui, Texts> = {
     send: 'Στείλε στο κύριο chat',
     sendFix: 'Στείλε τη διόρθωση στο κύριο chat',
     ok: 'Εντάξει, δεν χρειάζεται αλλαγή',
+    closed: '✓ Κλειστό',
     placeholder: 'γράψε σχόλιο ή ερώτηση…',
     writing: 'γράφει',
     searching: 'Ψάχνω και ελέγχω',
@@ -177,6 +180,7 @@ export const TEXT: Record<Ui, Texts> = {
     send: 'Send to main chat',
     sendFix: 'Send the fix to main chat',
     ok: 'OK, no change needed',
+    closed: '✓ Closed',
     placeholder: 'write a comment or question…',
     writing: 'writing',
     searching: 'Searching and checking',
