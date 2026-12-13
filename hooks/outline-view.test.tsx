@@ -7,7 +7,7 @@ import { assistant, HOME, language, memoryFs, NOW, PROJECT, user } from './testk
 
 const FOLDER = '2026-11-29-kanei-syggrafeas-34'
 
-// Το παράδειγμα του §7.1, αποθηκευμένο από το mod.
+// The example from §7.1, as saved by the mod.
 const RAW = [
   `<!--dd:outline folder=${FOLDER} v=1-->`,
   '**Τι κάνει ο συγγραφέας (~34′)**',
@@ -51,7 +51,7 @@ const isButton = (n: unknown, key: string): boolean => asNode(n).type === 'Butto
 
 const holds = (n: unknown, key: string): boolean => isButton(n, key) || (asNode(n).children ?? []).some(c => holds(c, key))
 
-/** Το Box γραμμής του κουμπιού `key` (οι γραμμές, και μόνο αυτές, έχουν `paddingLeft`). */
+/** The row Box of the button `key` (rows, and only rows, have `paddingLeft`). */
 const rowOf = (n: unknown, key: string): Node | undefined => {
   const node = asNode(n)
   const kids = node.children ?? []
@@ -71,20 +71,20 @@ const rowOf = (n: unknown, key: string): Node | undefined => {
 const words = (n: unknown): string =>
   typeof n === 'string' ? n : (asNode(n).children ?? []).map(words).join('')
 
-test('το outline ζωγραφίζεται με ένα κουμπί ανά σημείο', async $ => {
+test('the outline is drawn with one button per point', async $ => {
   const ui = await $.ui.mount(message(RAW))
   const buttons = await ui.findAll({ type: 'Button' })
 
   expect(buttons.map(b => b.key)).toEqual(['odigies', 'metra', 'pou-vrisketai', 'tholoma', 'xronos', 'thesi'])
   expect(buttons.some(b => b.text.includes('Ανοιχτά ερωτήματα') || b.text.includes('Τι κάνει'))).toBe(false)
-  // το πρόθεμα είναι έξω από το κουμπί, αδελφό του στο ίδιο Box γραμμής
+  // the prefix is outside the button, its sibling in the same row Box
   expect(words(rowOf(await ui.drawn(), 'odigies')?.children?.[0])).toBe('1. ')
   expect((await ui.find({ type: 'Button', key: 'odigies' }))?.text).not.toContain('1.')
   expect(words(rowOf(await ui.drawn(), 'pou-vrisketai')?.children?.[0])).toBe('- ')
   await ui.unmount()
 })
 
-test('το πρόθεμα δεν στενεύει όταν το κείμενο δίπλα του είναι μεγάλο', async $ => {
+test('the prefix does not shrink when the text next to it is long', async $ => {
   const ui = await $.ui.mount(message(RAW))
 
   for (const key of ['odigies', 'pou-vrisketai']) {
@@ -95,7 +95,7 @@ test('το πρόθεμα δεν στενεύει όταν το κείμενο �
   await ui.unmount()
 })
 
-test('το κείμενο του σημείου στενεύει δίπλα στο πρόθεμα, για να μη βγαίνει έξω από το πλάτος', async $ => {
+test('the point text shrinks next to the prefix, so that it does not go past the width', async $ => {
   const ui = await $.ui.mount(message(RAW))
 
   for (const key of ['odigies', 'pou-vrisketai']) {
@@ -109,7 +109,7 @@ test('το κείμενο του σημείου στενεύει δίπλα στ
   await ui.unmount()
 })
 
-test('το outline πιάνει το πολύ 110 στήλες κειμένου στο τερματικό', async $ => {
+test('the outline takes at most 110 text columns in the terminal', async $ => {
   const wide = await $.ui.mount(message(RAW, { columns: 200, rows: 50 }))
   expect(asNode(await wide.drawn()).props?.width).toBe(112)
   await wide.unmount()
@@ -118,7 +118,7 @@ test('το outline πιάνει το πολύ 110 στήλες κειμένου 
   await narrow.unmount()
 })
 
-test('τα αριθμημένα σημεία του πρώτου επιπέδου (τίτλοι ενοτήτων) είναι έντονα· τα υποσημεία και οι μεγάλες προτάσεις όχι', async $ => {
+test('numbered first-level points (section titles) are bold; sub-points and long sentences are not', async $ => {
   const long = `4. ${'Μια μεγάλη πρόταση που δεν είναι τίτλος ενότητας αλλά ολόκληρη παράγραφος. '.repeat(2).trim()} <!--dd:megali-->`
   const ui = await $.ui.mount(message(RAW.replace('<!--dd:xronos-->', `<!--dd:xronos-->\n${long}`)))
 
@@ -129,17 +129,17 @@ test('τα αριθμημένα σημεία του πρώτου επιπέδο�
   await ui.unmount()
 })
 
-test('η γραμμή «αφαιρέθηκε: τίποτα.» δεν φαίνεται, ούτε το κενό πριν από αυτήν', async $ => {
-  for (const line of ['αφαιρέθηκε: τίποτα.', 'removed: nothing', '- Αφαιρέθηκε: τίποτα']) {
+test('the line "removed: nothing." is not shown, nor the blank line before it', async $ => {
+  for (const line of ['αφαιρέθηκε: τίποτα.', 'removed: nothing', '- Αφαιρέθηκε: τίποτα', 'Αφαιρέθηκαν: τίποτα.']) {
     const ui = await $.ui.mount(message(`${RAW}\n\n${line}`))
-    expect(await ui.find({ type: 'Text', text: /αφαιρέθηκε|removed/i })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /αφαιρέθηκ|removed/i })).toBeUndefined()
     const column = asNode(asNode(await ui.drawn()).children?.[1])
     expect(words(column.children?.at(-1)).trim()).not.toBe('')
     await ui.unmount()
   }
 })
 
-test('τα σημάδια φαίνονται δίπλα στο σημείο', async ($, on) => {
+test('the marks are shown next to the point', async ($, on) => {
   const thread: PointThread = {
     id: 'pou-vrisketai',
     path: '3.1',
@@ -168,7 +168,7 @@ test('τα σημάδια φαίνονται δίπλα στο σημείο', as
   await ui.unmount()
 })
 
-test('νέο σημείο δείχνει «νέο»', async $ => {
+test('a new point shows "νέο"', async $ => {
   const ui = await $.ui.mount(message(RAW))
 
   expect((await ui.find({ type: 'Button', key: 'tholoma' }))?.text).toContain('μέτρηση θολώματος  · νέο')
@@ -176,7 +176,7 @@ test('νέο σημείο δείχνει «νέο»', async $ => {
   await ui.unmount()
 })
 
-test('απάντηση που δεν είναι outline μένει όπως είναι', async ($, on) => {
+test('a reply that is not an outline stays as it is', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
 
@@ -192,13 +192,13 @@ test('απάντηση που δεν είναι outline μένει όπως εί
 
 const HEADER_EL = ' OUTLINE  της συζήτησης · κλικ σε σημείο για drilldown'
 
-test('πάνω από το outline: κίτρινο κουτί « OUTLINE » και «της συζήτησης · κλικ σε σημείο για drilldown»', async ($, on) => {
+test('above the outline: a yellow " OUTLINE " box and "της συζήτησης · κλικ σε σημείο για drilldown"', async ($, on) => {
   setup(on, [])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(message(RAW))
   const root = asNode(await ui.drawn())
 
-  // πρώτη γραμμή της στήλης, δίπλα στο «⏺ »· ο τίτλος του μοντέλου από κάτω
+  // first line of the column, next to "⏺ "; the model's title below it
   expect(words(root.children?.[0])).toBe('⏺ ')
   expect(words(asNode(root.children?.[1]).children?.[0])).toBe(HEADER_EL)
   expect(words(asNode(root.children?.[1]).children?.[1])).toBe('Τι κάνει ο συγγραφέας (~34′)')
@@ -210,7 +210,7 @@ test('πάνω από το outline: κίτρινο κουτί « OUTLINE » κα
   await ui.unmount()
 })
 
-test('πάνω από το outline στα αγγλικά: « OUTLINE » και «of this conversation · click any point to drill down»', async ($, on) => {
+test('above the outline in English: " OUTLINE " and "of this conversation · click any point to drill down"', async ($, on) => {
   setup(on, [], {}, 'English')
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(message(RAW))
@@ -219,7 +219,7 @@ test('πάνω από το outline στα αγγλικά: « OUTLINE » και �
   await ui.unmount()
 })
 
-test('το ξανατύπωμα του /outline έχει κι αυτό το κουτί OUTLINE, χωρίς «⏺ »', async $ => {
+test('the /outline reprint also has the OUTLINE box, without "⏺ "', async $ => {
   const ui = await $.ui.mount({
     plugin: 'drilldown',
     surface: 'terminal',
@@ -232,7 +232,7 @@ test('το ξανατύπωμα του /outline έχει κι αυτό το κο
   await ui.unmount()
 })
 
-test('σε μη-fullscreen ζωγραφίζει το engine χωρίς σχόλια', async ($, on) => {
+test('when not fullscreen, the engine draws it, without comments', async ($, on) => {
   on('ui.render', { component: 'AssistantMessage' }, ($, e) => {
     const { Text } = $.ui.resolve(e)
 
@@ -244,7 +244,7 @@ test('σε μη-fullscreen ζωγραφίζει το engine χωρίς σχόλ�
 
   expect(shown).not.toContain('<!--')
   expect(shown).toContain('μέτρηση θολώματος')
-  // το OUTLINE χωρίς «κλικ…»: εδώ τα σημεία δεν πατιούνται (και το markdown δεν έχει φόντο)
+  // the OUTLINE without "click…": here the points cannot be clicked (and the markdown has no background)
   expect(shown.startsWith('**OUTLINE** της συζήτησης\n\n')).toBe(true)
   expect(shown).not.toContain('κλικ')
   expect(await ui.find({ type: 'Button' })).toBeUndefined()
@@ -253,7 +253,7 @@ test('σε μη-fullscreen ζωγραφίζει το engine χωρίς σχόλ�
 
 const runOutline = { command: 'drilldown:outline', args: '', origin: { kind: 'composer' as const }, presentation: { isFullscreen: true, columns: 120 } }
 
-test('/outline χωρίς κάτι νέο ξανατυπώνει χωρίς AI', async ($, on) => {
+test('/outline with nothing new reprints without AI', async ($, on) => {
   setup(on, [user('α'), assistant(RAW)])
   on('command.run', () => ({ text: 'engine' }))
 
@@ -263,7 +263,7 @@ test('/outline χωρίς κάτι νέο ξανατυπώνει χωρίς AI',
   expect(r.isTextDisplayOnly).toBe(true)
 })
 
-test('/outline μετά από νέα ερώτηση αφήνει το AI να γράψει', async ($, on) => {
+test('/outline after a new question lets the AI write', async ($, on) => {
   setup(on, [assistant(RAW), user('Πόσο κρατούν οι κριτές;')])
   on('command.run', () => ({ text: 'engine' }))
 
@@ -272,7 +272,7 @@ test('/outline μετά από νέα ερώτηση αφήνει το AI να �
   expect(r.text).toBe('engine')
 })
 
-test('το ξανατύπωμα ζωγραφίζεται με ένα κουμπί ανά σημείο', async $ => {
+test('the reprint is drawn with one button per point', async $ => {
   const ui = await $.ui.mount({
     plugin: 'drilldown',
     surface: 'terminal',
@@ -284,7 +284,7 @@ test('το ξανατύπωμα ζωγραφίζεται με ένα κουμπ�
   await ui.unmount()
 })
 
-test('χωρίς γραμμή σύνοψης, οι συζητήσεις παλιών σημείων φαίνονται στις «Άλλες συζητήσεις»', async ($, on) => {
+test('without a summary line, the discussions of old points are shown under "Other conversations"', async ($, on) => {
   const old: PointThread = { id: 'palio-simeio', path: '2', label: 'Χρώματα', crumb: 'Χρώματα', file: '2-palio-simeio.md', turns: [{ who: 'ai', kind: 'explain', text: 'α' }], flag: 'none' }
   setup(on, [user('α'), assistant(RAW)], {
     [`${PROJECT}/${FOLDER}/outline.md`]: '# x\n',
@@ -298,7 +298,7 @@ test('χωρίς γραμμή σύνοψης, οι συζητήσεις παλι
   expect((await ui.find({ type: 'Text', text: '◆1' }))?.props.color).toBe('warning')
 })
 
-test('το ξανατύπωμα με το όνομα του plugin μπροστά ζωγραφίζεται με κουμπιά, χωρίς σχόλια', async $ => {
+test('the reprint with the plugin name in front is drawn with buttons, without comments', async $ => {
   for (const command of ['drilldown:outline', 'outline']) {
     const ui = await $.ui.mount({
       plugin: 'drilldown',
@@ -313,7 +313,7 @@ test('το ξανατύπωμα με το όνομα του plugin μπροστ�
   }
 })
 
-test('διορθωμένο σημείο δείχνει «διορθώθηκε»', async $ => {
+test('a fixed point shows "διορθώθηκε"', async $ => {
   const ui = await $.ui.mount(message(RAW.replace('<!--dd:metra-->', '<!--dd:metra fixed-->')))
 
   expect((await ui.find({ type: 'Button', key: 'metra' }))?.text).toContain('· διορθώθηκε')
@@ -334,7 +334,7 @@ const pointFile = (seen: number, turns: PointThread['turns'], sent = false) => (
   }),
 })
 
-test('/outline με νέα απάντηση στο πάνελ γράφει νέα έκδοση', async ($, on) => {
+test('/outline with a new answer in the panel writes a new version', async ($, on) => {
   const explain = { who: 'ai' as const, kind: 'explain' as const, text: 'ε' }
   setup(on, [user('α'), assistant(RAW)], pointFile(1, [explain, { who: 'user', text: 'γιατί;' }, { who: 'ai', kind: 'answer', text: 'γιατί' }]))
   on('command.run', () => ({ text: 'engine' }))
@@ -342,14 +342,14 @@ test('/outline με νέα απάντηση στο πάνελ γράφει νέ�
   expect((await $.command.run(runOutline)).text).toBe('engine')
 })
 
-test('/outline με μόνο ✓ στο πάνελ ξανατυπώνει', async ($, on) => {
+test('/outline with only ✓ in the panel reprints', async ($, on) => {
   setup(on, [user('α'), assistant(RAW)], pointFile(1, [{ who: 'ai', kind: 'explain', text: 'ε' }], true))
   on('command.run', () => ({ text: 'engine' }))
 
   expect((await $.command.run(runOutline)).isTextDisplayOnly).toBe(true)
 })
 
-test('outline στα αγγλικά: σημάδι «fixed», γραμμή «removed…» αχνή', async ($, on) => {
+test('outline in English: "fixed" mark, dim "removed…" line', async ($, on) => {
   setup(on, [], {}, 'English')
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(message(`${RAW.replace('<!--dd:metra-->', '<!--dd:metra fixed-->')}\n- removed: the old step`))

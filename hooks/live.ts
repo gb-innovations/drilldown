@@ -1,29 +1,29 @@
 import type { TurnStepChunk } from 'claude-code'
 
 /**
- * Όσο γράφεται ένα outline, η οθόνη το δείχνει χωρίς τα σημάδια `<!--dd:…-->` (σχέδιο §7.14).
- * Ό,τι περνά από τη ροή αποθηκεύεται κιόλας· γι' αυτό κρατάμε το αρχικό και το βάζουμε πίσω στο session.append.
+ * While an outline is being written, the screen shows it without the `<!--dd:…-->` markers (design §7.14).
+ * Whatever passes through the stream is also what gets saved; that is why we keep the original and put it back in session.append.
  */
 
 const HEAD = '<!--dd:outline'
-/** Ένα σημάδι μαζί με τα κενά πριν από αυτό, σε μία γραμμή. */
+/** A marker together with the spaces before it, on one line. */
 const MARK = /[ \t]*<!--dd:[^>\n]*-->/g
-/** Το τέλος που μπορεί ακόμα να γίνει σημάδι: κενά, και αρχή του `<!--dd:` ή σημάδι που δεν έκλεισε. */
+/** The end that may still become a marker: spaces, and the start of `<!--dd:` or a marker that has not closed. */
 const MAYBE_MARK = /[ \t]*(?:<(?:!(?:-(?:-(?:d(?:d(?::[^>\n]*)?)?)?)?)?)?)?$/
 const LEADING_BLANK = /^(?:[ \t]*\n)+/
 
 export type LiveStrip = {
-  /** Το επόμενο κομμάτι κειμένου· επιστρέφει ό,τι μπορεί να φανεί τώρα (ίσως κενό). */
+  /** The next piece of text; returns what can be shown now (maybe empty). */
   push(text: string): string
-  /** Ό,τι κρατήθηκε, όπως είναι· μετά από αυτό το κείμενο περνά ίδιο. */
+  /** What was held back, as it is; after this the text passes unchanged. */
   flush(): string
-  /** wait: δεν φάνηκε ακόμα αν είναι outline· strip: outline· pass: κάτι άλλο. */
+  /** wait: not yet clear whether it is an outline; strip: outline; pass: something else. */
   readonly mode: 'wait' | 'strip' | 'pass'
-  /** Κρατιέται κείμενο που δεν φάνηκε ακόμα. */
+  /** Text is held that has not been shown yet. */
   readonly held: boolean
-  /** Ό,τι έχει φανεί ως τώρα. */
+  /** What has been shown so far. */
   readonly shown: string
-  /** Όλο το κείμενο ως τώρα, όπως το έγραψε το μοντέλο. */
+  /** All the text so far, as the model wrote it. */
   readonly original: string
 }
 
@@ -31,7 +31,7 @@ export const createLiveStrip = (): LiveStrip => {
   let mode: LiveStrip['mode'] = 'wait'
   let original = ''
   let shown = ''
-  /** Πόσο από το `original` έχει περάσει στο `shown`. */
+  /** How much of `original` has passed into `shown`. */
   let used = 0
 
   const show = (text: string): string => {
@@ -90,8 +90,8 @@ export const createLiveStrip = (): LiveStrip => {
 }
 
 /**
- * Η ροή μιας απάντησης με κάθε outline χωρίς σημάδια. `keep` μαθαίνει, για κάθε κομμάτι που άλλαξε, τι φάνηκε και
- * ποιο ήταν το αρχικό, κάθε φορά που αλλάζει.
+ * The stream of a reply, with every outline without markers. `keep` learns, for each block that changed, what was shown and
+ * what the original was, every time it changes.
  */
 export async function* liveStream(
   chunks: AsyncIterable<TurnStepChunk>,
@@ -104,7 +104,7 @@ export async function* liveStream(
       keep(index, strip.shown, strip.original)
     }
   }
-  // Ό,τι κρατήθηκε στο ανοιχτό κομμάτι φεύγει όπως είναι.
+  // What was held in the open block goes out as it is.
   const close = (): string => {
     const strip = open === null ? undefined : blocks.get(open)
     const text = strip === undefined ? '' : strip.flush()
@@ -113,7 +113,7 @@ export async function* liveStream(
     }
     return text
   }
-  /** Κομμάτια του engine που ήρθαν όσο κρατιόταν κείμενο: φεύγουν μετά από αυτό, ώστε κανένα κείμενο να μη φύγει μετά το τέλος του κομματιού του. */
+  /** Engine chunks that came while text was held: they go out after it, so that no text goes out after the end of its block. */
   const waiting: TurnStepChunk[] = []
   for await (const chunk of chunks) {
     const strip = open === null ? undefined : blocks.get(open)
@@ -130,7 +130,7 @@ export async function* liveStream(
       yield* waiting.splice(0)
       continue
     }
-    // Ένα κομμάτι του engine (αρχή, τέλος, ping) δεν κλείνει το κείμενο: μπορεί να έρθει στη μέση ενός σημαδιού.
+    // An engine chunk (start, end, ping) does not close the text: it may come in the middle of a marker.
     if (chunk.kind !== 'engine' && open !== null) {
       const index = open
       const rest = close()
@@ -163,10 +163,10 @@ export async function* liveStream(
   yield* waiting.splice(0)
 }
 
-/** Κείμενα που η οθόνη έδειξε χωρίς σημάδια, με το αρχικό τους· τα πιο πρόσφατα. */
+/** Texts the screen showed without markers, with their original; the most recent ones. */
 const KEEP = 8
 const norm = (text: string): string => text.replace(/\s+/g, ' ').trim()
-/** Ό,τι θα έδειχνε η οθόνη για αυτό το κείμενο. */
+/** What the screen would show for this text. */
 const visible = (text: string): string => {
   const strip = createLiveStrip()
   return strip.push(text) + strip.flush()
@@ -176,7 +176,7 @@ export const createLiveMemory = () => {
   const kept = new Map<string, { shown: string; original: string }>()
 
   return {
-    /** Κρατά το τελευταίο `shown`/`original` ενός κομματιού (ίδιο `key` = το ίδιο κομμάτι). */
+    /** Keeps the latest `shown`/`original` of a block (same `key` = the same block). */
     remember(key: string, shown: string, original: string): void {
       kept.delete(key)
       kept.set(key, { shown, original })
@@ -187,7 +187,7 @@ export const createLiveMemory = () => {
         kept.delete(old)
       }
     },
-    /** Το αρχικό κείμενο, με τα σημάδια, για ένα κείμενο που έδειξε η οθόνη· null αν δεν το ξέρουμε. */
+    /** The original text, with the markers, for a text the screen showed; null if we do not know it. */
     original(text: string): string | null {
       const want = norm(text)
       if (want === '') {
@@ -197,7 +197,7 @@ export const createLiveMemory = () => {
         if (shown === text || norm(shown) === want) {
           return original
         }
-        // Η απάντηση ξανάρχισε (επανάληψη μετά από σφάλμα): το αποθηκευμένο είναι από την τελευταία κεφαλή και μετά.
+        // The reply started again (a retry after an error): what is saved is from the last header onward.
         const again = original.slice(Math.max(0, original.lastIndexOf(HEAD)))
         if (norm(visible(again)) === want) {
           return again

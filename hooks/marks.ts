@@ -1,11 +1,11 @@
-// Τα σημάδια δίπλα σε κάθε σημείο: ⚠ τα δεδομένα διαφωνούν, ◆N συζήτηση, ⚑ «…» δεν στάλθηκε, ✓ στάλθηκε.
+// The marks next to each point: ⚠ the data disagree, ◆N discussion, ⚑ «…» not sent, ✓ sent.
 import type { PointThread } from '../types'
 
 export type Marks = { count: number; draft?: string; isSent: boolean; conflict?: true }
 
 const DRAFT_LENGTH = 40
 
-/** `⚑` μόνο όταν ο χρήστης έγραψε κάτι και δεν το έκλεισε· δείχνει την τελευταία του φράση. */
+/** `⚑` only when the user wrote something and did not close it; it shows their last phrase. */
 export const marksFor = (t: PointThread | undefined, isSent: boolean): Marks => {
   if (t === undefined) {
     return { count: 0, isSent }
@@ -26,10 +26,10 @@ const cut = (text: string): string => {
   return line.length > DRAFT_LENGTH ? `${line.slice(0, DRAFT_LENGTH).trimEnd()}…` : line
 }
 
-/** Το χρώμα του ◆N (πόσα μηνύματα έχει η συζήτηση ενός σημείου): κίτρινο στο σκούρο θέμα, μουσταρδί στο ανοιχτό. */
+/** The color of ◆N (how many messages a point's discussion has): yellow in the dark theme, mustard in the light one. */
 export const COUNT_COLOR = 'warning' as const
 
-/** Ένα κείμενο με σημάδια σε κομμάτια: το ◆N χωριστά από τα άλλα, για να πάρει το δικό του χρώμα. */
+/** A text with marks, in pieces: the ◆N apart from the rest, so it gets its own color. */
 export const markPieces = (text: string): { text: string; isCount: boolean }[] =>
   text
     .split(/(◆\d+)/)
@@ -43,11 +43,11 @@ export const markText = (m: Marks): string => {
   return m.isSent ? (text === '' ? '✓' : `${text} ✓`) : text
 }
 
-/** Οι λέξεις των κίτρινων κουτιών: πάνω από το outline και στην κορυφή του πάνελ. */
+/** The words of the yellow boxes: above the outline and at the top of the panel. */
 export const OUTLINE_LABEL = 'OUTLINE'
 export const DRILLDOWN_LABEL = 'DRILLDOWN'
-/** Κίτρινο φόντο που ακολουθεί το θέμα (κίτρινο στο σκούρο, μουσταρδί στο ανοιχτό), με γράμματα που διαβάζονται πάνω του. */
+/** Yellow background that follows the theme (yellow in the dark one, mustard in the light one), with letters that can be read on it. */
 export const BADGE_BACKGROUND = 'warning' as const
 export const BADGE_TEXT = 'inverseText' as const
-/** Η λέξη του κουτιού, με ένα κενό δεξιά και αριστερά ώστε το φόντο να μοιάζει με κουτί. */
+/** The box's word, with one space on the right and on the left so that the background looks like a box. */
 export const badgeText = (label: string): string => ` ${label} `

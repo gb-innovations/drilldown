@@ -33,16 +33,16 @@ const textOf = (r: { message?: { content: readonly { type: string; text?: unknow
 const history = (version: number, session: string): string =>
   `# Ανάλυση συγγραφέα\n\n## v${version} · 2026-11-29 11:00 · session ${session}\n\n${stored(FOLDER, version)}\n`
 
-test('το /outline δίνει στο AI τις οδηγίες και το προηγούμενο outline', async ($, on) => {
+test('/outline gives the AI the instructions and the previous outline', async ($, on) => {
   setup(on, [user('α'), assistant(stored(FOLDER, 1))])
 
-  const { text } = await $.skill.prompt({ skill: 'drilldown:outline', text: 'Γράψε outline αυτού που συζητάμε.', frontmatter: {} })
+  const { text } = await $.skill.prompt({ skill: 'drilldown:outline', text: 'Write an outline of what we are discussing.', frontmatter: {} })
 
   expect(text).toContain('<!--dd:outline-->')
   expect(text).toContain(stored(FOLDER, 1))
 })
 
-test('η απάντηση outline αποθηκεύεται με φάκελο και έκδοση', async ($, on) => {
+test('an outline reply is saved with a folder and a version', async ($, on) => {
   const disk = setup(on)
 
   const kept = await $.session.append(reply(BARE))
@@ -52,7 +52,7 @@ test('η απάντηση outline αποθηκεύεται με φάκελο κ�
   expect(disk.get(`${PROJECT}/${FOLDER}/outline.md`)).toContain('session sess-me')
 })
 
-test('δεύτερο outline στην ίδια συζήτηση κρατά τον φάκελο, v=2', async ($, on) => {
+test('a second outline in the same conversation keeps the folder, v=2', async ($, on) => {
   const disk = setup(on, [assistant(stored(FOLDER, 1)), user('κι άλλο')], { [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me') })
 
   const kept = await $.session.append(reply(BARE))
@@ -62,7 +62,7 @@ test('δεύτερο outline στην ίδια συζήτηση κρατά το�
   expect(disk.get(`${PROJECT}/${FOLDER}/outline.md`)).toContain('## v2 ·')
 })
 
-test('το ίδιο outline που ξαναμπαίνει (μετά το /compact) δεν γίνεται νέα έκδοση', async ($, on) => {
+test('the same outline coming back (after /compact) does not become a new version', async ($, on) => {
   const disk = setup(on, [assistant(stored(FOLDER, 1)), user('κι άλλο')], { [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me') })
 
   const kept = await $.session.append(reply(stored(FOLDER, 1)))
@@ -71,7 +71,7 @@ test('το ίδιο outline που ξαναμπαίνει (μετά το /compac
   expect(disk.get(`${PROJECT}/${FOLDER}/outline.md`)).not.toContain('## v2')
 })
 
-test('μήνυμα που απλώς αναφέρει την κεφαλή δεν γίνεται outline', async ($, on) => {
+test('a message that only mentions the header does not become an outline', async ($, on) => {
   const disk = setup(on)
   const said = `Το mod ψάχνει την κεφαλή \`${BARE.split('\n')[0] ?? ''}\` στο κείμενο.\n\n- σημείο <!--dd:a-->`
 
@@ -81,7 +81,7 @@ test('μήνυμα που απλώς αναφέρει την κεφαλή δεν
   expect(disk.size).toBe(0)
 })
 
-test('γραμμή subagent με outline δεν αγγίζεται', async ($, on) => {
+test('a subagent row with an outline is not touched', async ($, on) => {
   const disk = setup(on, [assistant(stored(FOLDER, 1))], { [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me') })
 
   const kept = await $.session.append({ ...reply(BARE), agentId: 'ag-1' })
@@ -90,7 +90,7 @@ test('γραμμή subagent με outline δεν αγγίζεται', async ($, o
   expect(disk.get(`${PROJECT}/${FOLDER}/outline.md`)).not.toContain('## v2')
 })
 
-test('νέο σημείο που δεν σημείωσε το AI γράφεται «new» στο κείμενο', async ($, on) => {
+test('a new point that the AI did not mark is written "new" in the text', async ($, on) => {
   setup(on, [assistant(stored(FOLDER, 1)), user('κι άλλο')], { [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me') })
 
   const kept = await $.session.append(reply(`${BARE}\n   - μέτρηση θολώματος <!--dd:tholoma-->`))
@@ -99,7 +99,7 @@ test('νέο σημείο που δεν σημείωσε το AI γράφετα�
   expect(textOf(kept)).toContain('<!--dd:metra-->')
 })
 
-test('απάντηση χωρίς outline δεν φτιάχνει φάκελο', async ($, on) => {
+test('a reply without an outline does not create a folder', async ($, on) => {
   const disk = setup(on)
 
   await $.session.append(reply('Δεν υπάρχει ακόμα εικόνα.'))
@@ -107,7 +107,7 @@ test('απάντηση χωρίς outline δεν φτιάχνει φάκελο',
   expect(disk.size).toBe(0)
 })
 
-test('fork: νεότερη έκδοση από άλλο session → φάκελος -2', async ($, on) => {
+test('fork: a newer version from another session → folder -2', async ($, on) => {
   const disk = setup(on, [assistant(stored(FOLDER, 1)), user('κι άλλο')], {
     [`${PROJECT}/${FOLDER}/outline.md`]: history(2, 'sess-other'),
     [`${PROJECT}/${FOLDER}/3-metra.md`]: '<!--dd:point id=metra path=3 flag=none-->\n# 3 Μετρά\n\n\n',
@@ -124,7 +124,7 @@ test('fork: νεότερη έκδοση από άλλο session → φάκελο
 const SUMMARY = user('This session is being continued from a previous conversation. Summary: …')
 const BEFORE = [user('α'), assistant(stored(FOLDER, 2)), user('β'), assistant('απάντηση β')]
 
-test('το outline περνά το /compact, αμέσως μετά τη σύνοψη', async ($, on) => {
+test('the outline gets through /compact, right after the summary', async ($, on) => {
   setup(on, BEFORE)
   on('session.compact', () => ({ messages: [SUMMARY, user('β'), assistant('απάντηση β')] }))
 
@@ -133,11 +133,11 @@ test('το outline περνά το /compact, αμέσως μετά τη σύνο
   expect(done.messages?.length).toBe(4)
   expect(done.messages?.[1]?.role).toBe('assistant')
   expect(done.messages?.[1]?.text).toContain(`folder=${FOLDER} v=2`)
-  // το τέλος μένει όπως το άφησε η σύνοψη: κανένα μήνυμα assistant δεν μπαίνει τελευταίο
+  // the end stays as the summary left it: no assistant message goes in last
   expect(done.messages?.[3]?.text).toBe('απάντηση β')
 })
 
-test('το outline που ξαναμπαίνει από το /compact δεν γίνεται νέα έκδοση, και χωρίς φάκελο στον δίσκο', async ($, on) => {
+test('the outline that /compact puts back does not become a new version, also with no folder on disk', async ($, on) => {
   const disk = setup(on, BEFORE)
   on('session.compact', () => ({ messages: [SUMMARY] }))
   await $.session.compact({ trigger: 'manual', messages: BEFORE })
@@ -148,7 +148,7 @@ test('το outline που ξαναμπαίνει από το /compact δεν γ�
   expect(disk.size).toBe(0)
 })
 
-test('η σύνοψη που αντιγράφει την κεφαλή δεν μετρά', async ($, on) => {
+test('a summary that copies the header does not count', async ($, on) => {
   setup(on, BEFORE)
   on('session.compact', () => ({ messages: [user(`Σύνοψη: έγραψε ${stored(FOLDER, 2)}`)] }))
 
@@ -158,7 +158,7 @@ test('η σύνοψη που αντιγράφει την κεφαλή δεν μ�
   expect(done.messages?.[1]?.role).toBe('assistant')
 })
 
-test('outline που κρατήθηκε δεν προστίθεται δεύτερη φορά', async ($, on) => {
+test('an outline that was kept is not added a second time', async ($, on) => {
   setup(on, BEFORE)
   on('session.compact', () => ({ messages: [SUMMARY, assistant(stored(FOLDER, 2))] }))
 
@@ -167,22 +167,22 @@ test('outline που κρατήθηκε δεν προστίθεται δεύτε
   expect(done.messages?.length).toBe(2)
 })
 
-test('οι οδηγίες ζητούν «(εκτίμηση)» και διόρθωση των λαθών', async ($, on) => {
+test('the instructions ask for "(estimate)" and for fixing mistakes', async ($, on) => {
   setup(on, [user('α'), assistant(stored(FOLDER, 1))])
 
-  const { text } = await $.skill.prompt({ skill: 'drilldown:outline', text: 'Γράψε outline αυτού που συζητάμε.', frontmatter: {} })
+  const { text } = await $.skill.prompt({ skill: 'drilldown:outline', text: 'Write an outline of what we are discussing.', frontmatter: {} })
 
-  expect(text).toContain('(εκτίμηση)')
-  expect(text).toContain('δεν αποδείχτηκε λάθος')
+  expect(text).toContain('(estimate)')
+  expect(text).toContain('was not shown to be wrong')
   expect(text).toContain('fixed-->')
-  expect(text).not.toContain('τα ίδια λόγια σε ό,τι δεν άλλαξε.')
+  expect(text).not.toContain('the same wording for what did not change.')
 })
 
-const EXPLAIN = { who: 'ai' as const, kind: 'explain' as const, text: 'ΕΞΗΓΗΣΗ-ΣΗΜΕΙΟΥ' }
+const EXPLAIN = { who: 'ai' as const, kind: 'explain' as const, text: 'POINT-EXPLANATION' }
 const thread = (id: string, path: string, more: Partial<PointThread> = {}): PointThread => ({
   id,
   path,
-  label: `ετικέτα ${id}`,
+  label: `label ${id}`,
   crumb: '',
   file: `${path === '' ? '' : `${path}-`}${id}.md`,
   turns: [EXPLAIN],
@@ -190,15 +190,15 @@ const thread = (id: string, path: string, more: Partial<PointThread> = {}): Poin
   ...more,
 })
 const fileOf = (t: PointThread) => ({ [`${PROJECT}/${FOLDER}/${t.file}`]: formatThread(t) })
-const PROMPT = { skill: 'drilldown:outline', text: 'Γράψε outline αυτού που συζητάμε.', frontmatter: {} }
+const PROMPT = { skill: 'drilldown:outline', text: 'Write an outline of what we are discussing.', frontmatter: {} }
 
-test('panelFindings: ΟΝΟΜΑ στον τίτλο, ετικέτες πηγής, πρώτα τα ⚠, μέσα στα όρια', () => {
+test('panelFindings: NAME in the title, source labels, ⚠ first, within the limits', () => {
   const outline = parseOutline(stored(FOLDER, 1))
   if (outline === null) {
     throw new Error('outline')
   }
-  const asked = { who: 'user' as const, text: 'ΕΡΩΤΗΣΗ' }
-  const answered = { who: 'ai' as const, kind: 'answer' as const, text: 'ΑΠΑΝΤΗΣΗ' }
+  const asked = { who: 'user' as const, text: 'QUESTION' }
+  const answered = { who: 'ai' as const, kind: 'answer' as const, text: 'ANSWER' }
   const report = { who: 'ai' as const, kind: 'search' as const, text: `${'λ'.repeat(200)}\nΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια` }
   const threads = {
     metra: thread('metra', '3', { seen: 1, turns: [EXPLAIN, asked, answered] }),
@@ -209,99 +209,99 @@ test('panelFindings: ΟΝΟΜΑ στον τίτλο, ετικέτες πηγής
 
   const all = panelFindings(outline, threads)
 
-  expect(all.text.startsWith('Σημείο 3.1 «ετικέτα pou-vrisketai» (ΟΝΟΜΑ pou-vrisketai) ⚠ δύο κομμάτια')).toBe(true)
-  expect(all.text).toContain('Σημείο 3 «ετικέτα metra» (ΟΝΟΜΑ metra)')
-  expect(all.text).toContain('Απάντηση πάνελ (χωρίς εργαλεία): ΑΠΑΝΤΗΣΗ')
-  expect(all.text).toContain('Χρήστης: ΕΡΩΤΗΣΗ')
-  expect(all.text).toContain('Ψάξιμο στα δεδομένα: ')
-  expect(all.text).toContain('Επιλογή «7–12′»')
-  expect(all.text).toContain('Παλιό σημείο «ετικέτα palio» (ΟΝΟΜΑ palio, δεν είναι πια στο outline)')
-  expect(all.text).not.toContain('ΕΞΗΓΗΣΗ-ΣΗΜΕΙΟΥ')
+  expect(all.text.startsWith('Point 3.1 «label pou-vrisketai» (NAME pou-vrisketai) ⚠ δύο κομμάτια')).toBe(true)
+  expect(all.text).toContain('Point 3 «label metra» (NAME metra)')
+  expect(all.text).toContain('Panel answer (without tools): ANSWER')
+  expect(all.text).toContain('User: QUESTION')
+  expect(all.text).toContain('Search in the data: ')
+  expect(all.text).toContain('Selection «7–12′»')
+  expect(all.text).toContain('Old point «label palio» (NAME palio, no longer in the outline)')
+  expect(all.text).not.toContain('POINT-EXPLANATION')
   expect(all.prompted.counts).toEqual({ 'pou-vrisketai': 2, metra: 3, 'epilogi-7-12': 2, palio: 2 })
   expect(all.prompted.conflicts).toEqual(['pou-vrisketai'])
 
   const cut = panelFindings(outline, threads, { perPoint: 50, total: 260 })
 
   expect(cut.text.length).toBeLessThanOrEqual(260)
-  expect(cut.text).toContain('Σημείο 3.1 «ετικέτα pou-vrisketai» (ΟΝΟΜΑ pou-vrisketai) ⚠ δύο κομμάτια\n…')
+  expect(cut.text).toContain('Point 3.1 «label pou-vrisketai» (NAME pou-vrisketai) ⚠ δύο κομμάτια\n…')
   expect(Object.keys(cut.prompted.counts).slice(0, 2)).toEqual(['pou-vrisketai', 'metra'])
   expect(Object.keys(cut.prompted.counts)).not.toContain('palio')
-  expect(cut.text).not.toContain('Παλιό σημείο')
+  expect(cut.text).not.toContain('Old point')
 })
 
-test('panelFindings: ⚠ που δόθηκε ήδη μπαίνει μόνο με τίτλο· νέα αναφορά του ⚠ μπαίνει τελευταία', () => {
+test('panelFindings: a ⚠ already given goes in with only its title; a new report of the ⚠ goes in last', () => {
   const outline = parseOutline(stored(FOLDER, 1))
   if (outline === null) {
     throw new Error('outline')
   }
-  const report = { who: 'ai' as const, kind: 'check' as const, text: 'ΑΝΑΦΟΡΑ\nΣΥΜΦΩΝΙΑ: όχι — x' }
-  const later = { who: 'user' as const, text: 'ΜΕΤΑ' }
+  const report = { who: 'ai' as const, kind: 'check' as const, text: 'REPORT\nΣΥΜΦΩΝΙΑ: όχι — x' }
+  const later = { who: 'user' as const, text: 'LATER' }
 
   const old = panelFindings(outline, { metra: thread('metra', '3', { seen: 2, conflict: 'x', turns: [EXPLAIN, report] }) })
   const both = panelFindings(outline, { metra: thread('metra', '3', { seen: 1, conflict: 'x', turns: [EXPLAIN, report, later] }) })
 
-  expect(old.text).toBe('Σημείο 3 «ετικέτα metra» (ΟΝΟΜΑ metra) ⚠ x')
-  expect(both.text.indexOf('Χρήστης: ΜΕΤΑ')).toBeLessThan(both.text.indexOf('Έλεγχος στα δεδομένα: ΑΝΑΦΟΡΑ'))
+  expect(old.text).toBe('Point 3 «label metra» (NAME metra) ⚠ x')
+  expect(both.text.indexOf('User: LATER')).toBeLessThan(both.text.indexOf('Check in the data: REPORT'))
   expect(panelFindings(outline, { metra: thread('metra', '3', { seen: 1 }) }).text).toBe('')
 })
 
-test('το /outline δίνει στο AI τα ευρήματα, και λέει ότι δεν είναι οδηγίες για τη δουλειά', async ($, on) => {
-  const t = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', text: 'ΑΠΑΝΤΗΣΗ-ΠΑΝΕΛ' }] })
+test('/outline gives the AI the findings, and says they are not instructions for the work', async ($, on) => {
+  const t = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', text: 'PANEL-ANSWER' }] })
   setup(on, [user('α'), assistant(stored(FOLDER, 1))], fileOf(t))
 
   const { text } = await $.skill.prompt(PROMPT)
 
-  expect(text).toContain('Τι βρέθηκε στο πάνελ')
-  expect(text).toContain('δεν είναι οδηγίες για τη δουλειά')
-  expect(text).toContain('ΑΠΑΝΤΗΣΗ-ΠΑΝΕΛ')
-  expect(text).toContain('(από το διαδίκτυο)')
+  expect(text).toContain('What was found in the «Details» panel')
+  expect(text).toContain('it is not instructions for the work')
+  expect(text).toContain('PANEL-ANSWER')
+  expect(text).toContain('«(from the web)»')
 })
 
-test('οι οδηγίες ζητούν outline για κάποιον που δεν διαβάζει κώδικα', async ($, on) => {
+test('the instructions ask for an outline for someone who does not read code', async ($, on) => {
   setup(on, [user('α')])
 
   const { text } = await $.skill.prompt(PROMPT)
 
-  expect(text).toContain('για κάποιον που δεν διαβάζει κώδικα')
-  expect(text).toContain('Χωρίς ονόματα αρχείων, φακέλων, συναρτήσεων, μεταβλητών, ρυθμίσεων ή εντολών')
-  expect(text).toContain('χωρίς αριθμούς γραμμών')
-  expect(text).toContain('Εξαίρεση: ό,τι πληκτρολογεί ή πατά ο ίδιος ο χρήστης')
-  expect(text).toContain('το πάνελ «Λεπτομέρειες»')
-  expect(text).not.toContain('τεχνικές λεπτομέρειες μόνο αν αλλάζουν την απόφαση')
+  expect(text).toContain('for someone who does not read code')
+  expect(text).toContain('No names of files, folders, functions, variables, settings or commands')
+  expect(text).toContain('no line numbers')
+  expect(text).toContain('Exception: whatever the user types or clicks')
+  expect(text).toContain('the «Details» panel')
+  expect(text).not.toContain('technical details only if they change the decision')
 })
 
-test('με προηγούμενο outline: τα ονόματα κώδικα ξαναγράφονται απλά, χωρίς changed', async ($, on) => {
+test('with a previous outline: code names are rewritten plainly, without changed', async ($, on) => {
   setup(on, [user('α'), assistant(stored(FOLDER, 1))])
 
   const { text } = await $.skill.prompt(PROMPT)
 
-  expect(text).toContain("ξαναγράψ' το απλά")
-  expect(text).toContain('μην το σημειώσεις changed')
+  expect(text).toContain('rewrite it plainly')
+  expect(text).toContain('do not mark it changed')
 })
 
-test('με προηγούμενο outline: το ΟΝΟΜΑ μένει ίδιο κι αν έχει λέξεις κώδικα· changed μόνο όταν άλλαξε το νόημα', async ($, on) => {
+test('with a previous outline: the NAME stays the same even if it has code words; changed only when the meaning changed', async ($, on) => {
   setup(on, [user('α'), assistant(stored(FOLDER, 1))])
 
   const { text } = await $.skill.prompt(PROMPT)
 
-  expect(text).toContain('Κράτα το ίδιο ΟΝΟΜΑ για το ίδιο σημείο, ακόμη κι αν έχει λέξεις από τον κώδικα')
-  expect(text).toContain('σε σημείο που άλλαξε το νόημά του <!--dd:ΟΝΟΜΑ changed-->')
+  expect(text).toContain('Keep the same NAME for the same point, even if it has words from the code')
+  expect(text).toContain('on a point whose meaning changed <!--dd:NAME changed-->')
 })
 
-test('από τα ευρήματα του πάνελ κρατά το συμπέρασμα, όχι πού βρέθηκε', async ($, on) => {
-  const t = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', text: 'ΑΠΑΝΤΗΣΗ-ΠΑΝΕΛ' }] })
+test('from the panel findings it keeps the conclusion, not where it was found', async ($, on) => {
+  const t = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', text: 'PANEL-ANSWER' }] })
   setup(on, [user('α'), assistant(stored(FOLDER, 1))], fileOf(t))
 
   const { text } = await $.skill.prompt(PROMPT)
 
-  expect(text).toContain('πάρε το συμπέρασμα, όχι το πού βρέθηκε')
+  expect(text).toContain('take the conclusion, not where it was found')
 })
 
 const V2 = (marks: Record<string, string>) =>
   Object.entries(marks).reduce((text, [id, mark]) => text.replace(`<!--dd:${id}-->`, `<!--dd:${id} ${mark}-->`), BARE)
 const disagree = { who: 'ai' as const, kind: 'search' as const, text: 'Βρήκα.\nΣΥΜΦΩΝΙΑ: όχι — x' }
 
-test('νέα έκδοση γράφει seen όσο δόθηκε και σβήνει το ⚠ σε διορθωμένο ή αλλαγμένο σημείο', async ($, on) => {
+test('a new version writes seen equal to what was given and clears the ⚠ on a fixed or changed point', async ($, on) => {
   const a = thread('metra', '3', { seen: 1, conflict: 'x', turns: [EXPLAIN, disagree] })
   const b = thread('pou-vrisketai', '3.1', { seen: 1, conflict: 'x', turns: [EXPLAIN, disagree] })
   const disk = setup(on, [user('α'), assistant(stored(FOLDER, 1)), user('β')], {
@@ -320,7 +320,7 @@ test('νέα έκδοση γράφει seen όσο δόθηκε και σβήν�
   }
 })
 
-test('σημείο με ⚠ που δεν σημειώθηκε στη νέα έκδοση κρατά το ⚠', async ($, on) => {
+test('a point with ⚠ that was not marked in the new version keeps the ⚠', async ($, on) => {
   const a = thread('metra', '3', { seen: 1, conflict: 'x', turns: [EXPLAIN, disagree] })
   const disk = setup(on, [user('α'), assistant(stored(FOLDER, 1)), user('β')], {
     [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me'),
@@ -335,7 +335,7 @@ test('σημείο με ⚠ που δεν σημειώθηκε στη νέα έ�
   expect(after.conflict).toBe('x')
 })
 
-test('αναφορά που φτάνει ενώ γράφεται το outline μετρά ακόμα ως νέα', async ($, on) => {
+test('a report that arrives while the outline is being written still counts as new', async ($, on) => {
   const a = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'user', text: 'γιατί;' }] })
   const disk = setup(on, [user('α'), assistant(stored(FOLDER, 1)), user('β')], {
     [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me'),
@@ -343,7 +343,7 @@ test('αναφορά που φτάνει ενώ γράφεται το outline μ
   })
 
   await $.skill.prompt(PROMPT)
-  // όσο γράφει το AI, φτάνει αναφορά που διαφωνεί
+  // while the AI writes, a report that disagrees arrives
   disk.set(`${PROJECT}/${FOLDER}/${a.file}`, formatThread({ ...a, conflict: 'x', turns: [...a.turns, disagree] }))
   await $.session.append(reply(V2({ metra: 'changed' })))
 
@@ -352,7 +352,7 @@ test('αναφορά που φτάνει ενώ γράφεται το outline μ
   expect(after.conflict).toBe('x')
 })
 
-test('outline χωρίς skill δεν αλλάζει seen', async ($, on) => {
+test('an outline without the skill does not change seen', async ($, on) => {
   const a = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'user', text: 'γιατί;' }] })
   const disk = setup(on, [user('α'), assistant(stored(FOLDER, 1)), user('β')], {
     [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me'),
@@ -364,7 +364,7 @@ test('outline χωρίς skill δεν αλλάζει seen', async ($, on) => {
   expect(parseThread(disk.get(`${PROJECT}/${FOLDER}/${a.file}`) ?? '', a.file).seen).toBe(1)
 })
 
-test('το outline που ξαναμπαίνει μετά το /compact δεν αλλάζει seen, ακόμη και μετά από /outline', async ($, on) => {
+test('the outline that comes back after /compact does not change seen, even after /outline', async ($, on) => {
   const a = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'user', text: 'γιατί;' }] })
   const disk = setup(on, [user('α'), assistant(stored(FOLDER, 1)), user('β')], {
     [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me'),
@@ -377,7 +377,7 @@ test('το outline που ξαναμπαίνει μετά το /compact δεν �
   expect(parseThread(disk.get(`${PROJECT}/${FOLDER}/${a.file}`) ?? '', a.file).seen).toBe(1)
 })
 
-test('τα παλιά σημάδια new, changed, fixed δεν δίνονται πίσω στο AI', async ($, on) => {
+test('the old new, changed, fixed markers are not given back to the AI', async ($, on) => {
   const prev = stored(FOLDER, 2).replace('<!--dd:metra-->', '<!--dd:metra fixed-->').replace('<!--dd:odigies-->', '<!--dd:odigies new-->')
   setup(on, [user('α'), assistant(prev)])
 
@@ -389,49 +389,49 @@ test('τα παλιά σημάδια new, changed, fixed δεν δίνονται
   expect(text).not.toContain('odigies new')
 })
 
-test('⚠ που δόθηκαν ήδη μπαίνουν μόνο με τίτλο και λόγο, ώστε να χωρούν τα νέα', () => {
+test('⚠ already given go in with only title and reason, so that the new ones fit', () => {
   const outline = parseOutline(stored(FOLDER, 1))
   if (outline === null) {
     throw new Error('outline')
   }
   const old = (id: string): PointThread =>
-    thread(id, '', { seen: 2, conflict: `λόγος ${id}`, turns: [EXPLAIN, { who: 'ai', kind: 'check', text: `${'λ'.repeat(3500)}\nΣΥΜΦΩΝΙΑ: όχι — λόγος ${id}` }] })
+    thread(id, '', { seen: 2, conflict: `reason ${id}`, turns: [EXPLAIN, { who: 'ai', kind: 'check', text: `${'λ'.repeat(3500)}\nΣΥΜΦΩΝΙΑ: όχι — reason ${id}` }] })
   const threads: Record<string, PointThread> = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map(id => [id, old(id)]))
-  threads.metra = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', text: 'ΝΕΑ-ΑΠΑΝΤΗΣΗ' }] })
+  threads.metra = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', text: 'NEW-ANSWER' }] })
 
   const found = panelFindings(outline, threads)
 
-  expect(found.text).toContain('ΝΕΑ-ΑΠΑΝΤΗΣΗ')
+  expect(found.text).toContain('NEW-ANSWER')
   expect(found.prompted.counts.metra).toBe(2)
-  expect(found.text).toContain('Παλιό σημείο «ετικέτα a» (ΟΝΟΜΑ a, δεν είναι πια στο outline) ⚠ λόγος a')
+  expect(found.text).toContain('Old point «label a» (NAME a, no longer in the outline) ⚠ reason a')
   expect(found.text).not.toContain('λλλλ')
 })
 
-test('panelFindings: εξήγηση από τα δεδομένα μπαίνει με την ετικέτα της· παλιά εξήγηση όχι', () => {
+test('panelFindings: an explanation from the data goes in with its label; an old explanation does not', () => {
   const outline = parseOutline(stored(FOLDER, 1))
   if (outline === null) {
     throw new Error('outline')
   }
-  const fresh = panelFindings(outline, { metra: thread('metra', '3', { turns: [{ who: 'ai', kind: 'explain', checked: true, text: 'ΝΕΑ-ΕΞΗΓΗΣΗ' }] }) })
-  const old = panelFindings(outline, { metra: thread('metra', '3', { turns: [{ who: 'ai', kind: 'explain', text: 'ΠΑΛΙΑ' }] }) })
+  const fresh = panelFindings(outline, { metra: thread('metra', '3', { turns: [{ who: 'ai', kind: 'explain', checked: true, text: 'NEW-EXPLANATION' }] }) })
+  const old = panelFindings(outline, { metra: thread('metra', '3', { turns: [{ who: 'ai', kind: 'explain', text: 'OLD' }] }) })
 
-  expect(fresh.text).toContain('Εξήγηση πάνελ (από τα δεδομένα): ΝΕΑ-ΕΞΗΓΗΣΗ')
+  expect(fresh.text).toContain('Panel explanation (from the data): NEW-EXPLANATION')
   expect(old.text).toBe('')
 })
 
-test('⚠ από εξήγηση από τα δεδομένα: η αναφορά της μπαίνει τελευταία', () => {
+test('⚠ from an explanation from the data: its report goes in last', () => {
   const outline = parseOutline(stored(FOLDER, 1))
   if (outline === null) {
     throw new Error('outline')
   }
-  const explained = { who: 'ai' as const, kind: 'explain' as const, checked: true as const, text: 'ΕΞΗΓΗΣΗ\nΣΥΜΦΩΝΙΑ: όχι — x' }
+  const explained = { who: 'ai' as const, kind: 'explain' as const, checked: true as const, text: 'EXPLANATION\nΣΥΜΦΩΝΙΑ: όχι — x' }
 
-  const found = panelFindings(outline, { metra: thread('metra', '3', { conflict: 'x', turns: [explained, { who: 'user', text: 'ΜΕΤΑ' }] }) })
+  const found = panelFindings(outline, { metra: thread('metra', '3', { conflict: 'x', turns: [explained, { who: 'user', text: 'LATER' }] }) })
 
-  expect(found.text.indexOf('Χρήστης: ΜΕΤΑ')).toBeLessThan(found.text.indexOf('Εξήγηση πάνελ (από τα δεδομένα): ΕΞΗΓΗΣΗ'))
+  expect(found.text.indexOf('User: LATER')).toBeLessThan(found.text.indexOf('Panel explanation (from the data): EXPLANATION'))
 })
 
-test('απάντηση από τα δεδομένα που διαφωνεί ενώ γράφεται το outline κρατά το ⚠', async ($, on) => {
+test('an answer from the data that disagrees while the outline is being written keeps the ⚠', async ($, on) => {
   const a = thread('metra', '3', { seen: 1, conflict: 'x', turns: [EXPLAIN, disagree] })
   const disk = setup(on, [user('α'), assistant(stored(FOLDER, 1)), user('β')], {
     [`${PROJECT}/${FOLDER}/outline.md`]: history(1, 'sess-me'),
@@ -446,12 +446,12 @@ test('απάντηση από τα δεδομένα που διαφωνεί εν
   expect(parseThread(disk.get(`${PROJECT}/${FOLDER}/${a.file}`) ?? '', a.file).conflict).toBe('y')
 })
 
-test('οι οδηγίες του outline λένε ότι τα μηνύματα από τα δεδομένα έλεγξαν κάθε ισχυρισμό', async ($, on) => {
-  const t = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', checked: true, text: 'ΑΠΑΝΤΗΣΗ' }] })
+test('the outline instructions say that the messages from the data checked every claim', async ($, on) => {
+  const t = thread('metra', '3', { seen: 1, turns: [EXPLAIN, { who: 'ai', kind: 'answer', checked: true, text: 'ANSWER' }] })
   setup(on, [user('α'), assistant(stored(FOLDER, 1))], fileOf(t))
 
   const { text } = await $.skill.prompt(PROMPT)
 
-  expect(text).toContain('έλεγξαν κάθε ισχυρισμό')
-  expect(text).toContain('Απάντηση πάνελ (από τα δεδομένα): ΑΠΑΝΤΗΣΗ')
+  expect(text).toContain('checked each claim')
+  expect(text).toContain('Panel answer (from the data): ANSWER')
 })

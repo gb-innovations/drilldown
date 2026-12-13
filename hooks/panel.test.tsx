@@ -72,10 +72,10 @@ const pane = {
 
 const start = { cwd: '/', surface: 'terminal' as const, isInteractive: true }
 
-test('σημείο με αρχείο ανοίγει χωρίς κλήση στο AI', async ($, on) => {
+test('a point with a file opens without a call to the AI', async ($, on) => {
   mock.clock(on, { now: NOW })
   const counts = setup(on, { [FILE]: formatThread(THREAD) })
-  on('model.fork', answer(counts, 'δεν έπρεπε'))
+  on('model.fork', answer(counts, 'must not be used'))
   await $.session.start(start)
 
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -84,7 +84,7 @@ test('σημείο με αρχείο ανοίγει χωρίς κλήση στο
   expect(counts.forks.length).toBe(0)
 })
 
-test('«Εντάξει» βγάζει το ⚑ και κρατά τη συζήτηση', async ($, on) => {
+test('"OK" removes the ⚑ and keeps the conversation', async ($, on) => {
   mock.clock(on, { now: NOW })
   const draft: PointThread = { ...THREAD, flag: 'draft', turns: [...THREAD.turns, { who: 'user', text: 'γιατί;' }, { who: 'ai', kind: 'answer', text: 'γιατί έτσι' }] }
   const counts = setup(on, { [FILE]: formatThread(draft) })
@@ -98,7 +98,7 @@ test('«Εντάξει» βγάζει το ⚑ και κρατά τη συζήτ
   expect(t.turns).toEqual(draft.turns)
 })
 
-test('τίποτα από το πάνελ δεν μπαίνει στη συζήτηση', async ($, on) => {
+test('nothing from the panel goes into the conversation', async ($, on) => {
   mock.clock(on, { now: NOW })
   const session = mock.session(on)
   setup(on)
@@ -114,7 +114,7 @@ test('τίποτα από το πάνελ δεν μπαίνει στη συζή�
   expect(session.appended()).toEqual([])
 })
 
-test('ερώτηση μετά από αποτυχημένη εξήγηση δεν χάνεται', async ($, on) => {
+test('a question after a failed explanation is not lost', async ($, on) => {
   mock.clock(on, { now: NOW })
   const counts = setup(on)
   const { spawns, reportOf } = agents(on)
@@ -131,7 +131,7 @@ test('ερώτηση μετά από αποτυχημένη εξήγηση δε�
   expect(t.turns[0]?.text).toBe('τι μετρά;')
 })
 
-test('«Εντάξει» όσο περιμένει απάντηση δεν χάνεται', async ($, on) => {
+test('"OK" while waiting for an answer is not lost', async ($, on) => {
   mock.clock(on, { now: NOW })
   const counts = setup(on, { [FILE]: formatThread(THREAD) })
   const { reportOf } = agents(on)
@@ -148,7 +148,7 @@ test('«Εντάξει» όσο περιμένει απάντηση δεν χά�
   expect(t.turns.map(turn => turn.text)).toEqual(['Μετρά τη θέση σε κάθε frame.', 'γιατί;', 'Αργή απάντηση.\nΣΥΜΦΩΝΙΑ: ναι'])
 })
 
-test('το πάνελ ανοίγει όσο πιο φαρδύ γίνεται και το AI γράφει χωρίς πίνακες', async ($, on) => {
+test('the panel opens as wide as possible and the AI writes without tables', async ($, on) => {
   mock.clock(on, { now: NOW })
   const counts = setup(on, { [FILE]: formatThread(THREAD) })
   const { spawns } = agents(on)
@@ -158,7 +158,7 @@ test('το πάνελ ανοίγει όσο πιο φαρδύ γίνεται κ�
   await (await $.ui.mount(pane)).input({ key: 'q', text: 'γιατί;' })
 
   expect(counts.columns[0]).toBeGreaterThanOrEqual(120)
-  expect(spawns[0]?.prompt).toContain('χωρίς πίνακες')
+  expect(spawns[0]?.prompt).toContain('no tables')
 })
 
 const WIDE_TABLE = [
@@ -174,7 +174,7 @@ const DIAGRAM_LINE = '┌────────────┐   ┌───�
 const withAnswer = (text: string): PointThread => ({ ...THREAD, turns: [...THREAD.turns, { who: 'user', text: 'δείξε' }, { who: 'ai', kind: 'answer', text }] })
 const paneOf = (bodyColumns: number) => ({ ...pane, props: { ...pane.props, bodyColumns } })
 
-test('πίνακας πιο φαρδύς από το πάνελ γίνεται κάρτες', async ($, on) => {
+test('a table wider than the panel becomes cards', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(withAnswer(WIDE_TABLE)) })
   await $.session.start(start)
@@ -188,7 +188,7 @@ test('πίνακας πιο φαρδύς από το πάνελ γίνεται �
   expect((await panel.findAll({ type: 'Markdown' })).some(m => m.text.includes('| Run'))).toBe(false)
 })
 
-test('πίνακας που χωρά μένει πίνακας', async ($, on) => {
+test('a table that fits stays a table', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(withAnswer(WIDE_TABLE)) })
   await $.session.start(start)
@@ -200,7 +200,7 @@ test('πίνακας που χωρά μένει πίνακας', async ($, on) =
   expect((await panel.findAll({ type: 'Markdown' })).some(m => m.text.includes('| Run'))).toBe(true)
 })
 
-test('διάγραμμα πιο φαρδύ από το πάνελ δεν αναδιπλώνεται', async ($, on) => {
+test('a diagram wider than the panel does not wrap', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(withAnswer(`Η ροή:\n\n\`\`\`\n${DIAGRAM_LINE}\n\`\`\``)) })
   await $.session.start(start)
@@ -213,7 +213,7 @@ test('διάγραμμα πιο φαρδύ από το πάνελ δεν ανα�
   expect(await panel.find({ type: 'Text', text: /ολόκληρο στο αρχείο/ })).toBeDefined()
 })
 
-test('το AI μαθαίνει το πλάτος του πάνελ', async ($, on) => {
+test('the AI learns the panel width', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(THREAD) })
   const { spawns } = agents(on)
@@ -222,14 +222,14 @@ test('το AI μαθαίνει το πλάτος του πάνελ', async ($, o
 
   await (await $.ui.mount(paneOf(52))).input({ key: 'q', text: 'γιατί;' })
 
-  expect(spawns[0]?.prompt).toContain('52 χαρακτήρες')
+  expect(spawns[0]?.prompt).toContain('52 characters')
 })
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }
 const asNode = (n: unknown): Node => (typeof n === 'object' && n !== null ? (n as Node) : {})
 const holds = (n: unknown, key: string): boolean =>
   (asNode(n).type === 'Button' && asNode(n).props?.key === key) || (asNode(n).children ?? []).some(c => holds(c, key))
-/** Το Box γραμμής του κουμπιού `key` (οι γραμμές, και μόνο αυτές, έχουν `paddingLeft`). */
+/** The row Box of button `key` (rows, and only rows, have `paddingLeft`). */
 const rowOf = (n: unknown, key: string): Node | undefined => {
   const node = asNode(n)
   const kids = node.children ?? []
@@ -246,7 +246,7 @@ const rowOf = (n: unknown, key: string): Node | undefined => {
   return undefined
 }
 
-test('το ανοιχτό σημείο μένει φωτισμένο όσο είναι ανοιχτό το πάνελ', async ($, on) => {
+test('the open point stays highlighted while the panel is open', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(THREAD) })
   await $.session.start(start)
@@ -258,20 +258,20 @@ test('το ανοιχτό σημείο μένει φωτισμένο όσο εί
   expect(rowOf(await ui.drawn(), 'metra')?.props?.backgroundColor).toBeUndefined()
 })
 
-test('όταν κλείνει το πάνελ, το φόντο φεύγει', async ($, on) => {
+test('when the panel closes, the background goes away', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(THREAD) })
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
 
-  // το kit δεν μπορεί να πατήσει το Χ του Claude Code· το «Κλείσε» περνά από το ίδιο hook ui.close
+  // the kit cannot press Claude Code's X; "Close" goes through the same ui.close hook
   await ui.press({ key: 'pou-vrisketai' })
   expect(rowOf(await ui.drawn(), 'pou-vrisketai')?.props?.backgroundColor).toBe('subtle')
   await (await $.ui.mount(pane)).press({ key: 'close' })
   expect(rowOf(await ui.drawn(), 'pou-vrisketai')?.props?.backgroundColor).toBeUndefined()
 })
 
-test('κάθε μήνυμα του πάνελ έχει από πάνω τι είναι', async ($, on) => {
+test('every panel message shows above it what it is', async ($, on) => {
   mock.clock(on, { now: NOW })
   const turns: PointThread['turns'] = [
     { who: 'ai', kind: 'explain', text: 'Μετρά τη θέση σε κάθε frame.' },
@@ -288,7 +288,7 @@ test('κάθε μήνυμα του πάνελ έχει από πάνω τι εί
   expect(labels).toEqual(['▸ Εξήγηση: Μετρά τη θέση σε κάθε frame.', '▸ Ψάξιμο στα δεδομένα: analyze.py', '▸ Εσύ: γιατί;'])
 })
 
-test('όσο ελέγχει, οι τελείες του «Ψάχνω και ελέγχω» κινούνται', async ($, on) => {
+test('while it checks, the dots of "Searching and checking" move', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on)
   agents(on)
@@ -306,7 +306,7 @@ test('όσο ελέγχει, οι τελείες του «Ψάχνω και ελ
 
 const textOf = (n: unknown): string => (typeof n === 'string' ? n : (asNode(n).children ?? []).map(textOf).join(''))
 
-test('το πάνελ ξεκινά με κίτρινο κουτί « DRILLDOWN » και «λεπτομέρειες για αυτό το σημείο», πάνω από τη διαδρομή· και σε όλο το παράθυρο', async ($, on) => {
+test('the panel starts with a yellow " DRILLDOWN " box and "details on this point" in Greek, above the path; also in full window', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(THREAD) })
   await $.session.start(start)
@@ -327,7 +327,7 @@ test('το πάνελ ξεκινά με κίτρινο κουτί « DRILLDOWN �
   }
 })
 
-test('χωρίς ανοιχτό σημείο το πάνελ ξεκινά μόνο με το κουτί « DRILLDOWN »', async ($, on) => {
+test('with no open point the panel starts with only the " DRILLDOWN " box', async ($, on) => {
   setup(on)
   await $.session.start(start)
   const ui = await $.ui.mount(pane)
@@ -336,7 +336,7 @@ test('χωρίς ανοιχτό σημείο το πάνελ ξεκινά μόν
   expect(await ui.find({ type: 'Text', text: 'Πάτησε ένα σημείο του outline.' })).toBeDefined()
 })
 
-test('το κουτί του πάνελ στα αγγλικά: « DRILLDOWN » και «details on this point»', async ($, on) => {
+test('the panel box in English: " DRILLDOWN " and "details on this point"', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(THREAD) }, 'English')
   await $.session.start(start)

@@ -1,4 +1,4 @@
-// Η ζωγραφική του outline: ένα κουμπί ανά σημείο, με σημάδια, όπως μια κανονική απάντηση.
+// Drawing the outline: one button per point, with marks, like a normal reply.
 import { atom, read } from 'claude-code'
 import type { EngineInterface, RenderInput } from 'claude-code'
 
@@ -7,7 +7,7 @@ import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, markPieces, marks
 import { blocks } from './parse'
 import { TEXT, type Lang } from './i18n'
 
-// Οι ίδιες τιμές με το register.tsx (το engine θέλει δήλωση σε κάθε αρχείο που τις διαβάζει).
+// The same values as in register.tsx (the engine wants a declaration in every file that reads them).
 const threadsState = atom({ plugin: 'drilldown', key: 'threads' } as const, {} as Record<string, PointThread>, {
   shape: 'threads-1',
 })
@@ -15,21 +15,22 @@ const sentState = atom({ plugin: 'drilldown', key: 'sent' } as const, [] as stri
 const openState = atom({ plugin: 'drilldown', key: 'open' } as const, null as string | null)
 const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
-/** Το φόντο του σημείου που είναι ανοιχτό στο πάνελ: απαλό, διαφορετικό από το λευκό του ποντικιού. */
+/** The background of the point that is open in the panel: soft, different from the white under the mouse. */
 const OPEN_BACKGROUND = 'subtle'
 
 type Site = RenderInput<'AssistantMessage'> | RenderInput<'CommandOutput'>
 
-/** Γραμμή που το AI σημείωσε ως κάτι που αφαιρέθηκε: φαίνεται αχνή. */
-const REMOVED = /^(αφαιρέθηκε|removed)/i
-/** «αφαιρέθηκε: τίποτα.»: δεν λέει τίποτα, δεν φαίνεται. */
-const NOTHING_REMOVED = /^(αφαιρέθηκε|removed)\s*:\s*(τίποτα|nothing|none)\.?\s*$/i
-/** Πόσες στήλες κειμένου πιάνει το outline στο τερματικό, όπως το πάνελ: πιο μακριές γραμμές διαβάζονται δύσκολα. */
+/** A line that the AI marked as something removed: it is shown dim. The instructions ask for «removed: …» in the
+ * user's language, so the Greek singular and plural both count. */
+const REMOVED = /^(αφαιρέθηκ(?:ε|αν)|removed)/i
+/** "removed: nothing.": it says nothing, so it is not shown. */
+const NOTHING_REMOVED = /^(αφαιρέθηκ(?:ε|αν)|removed)\s*:\s*(τίποτα|nothing|none)\.?\s*$/i
+/** How many text columns the outline takes in the terminal, like the panel: longer lines are hard to read. */
 const TEXT_COLUMNS = 110
-/** Ως πόσους χαρακτήρες ένα αριθμημένο σημείο του πρώτου επιπέδου είναι τίτλος ενότητας (έντονος). */
+/** Up to how many characters a numbered first-level point is a section title (bold). */
 const TITLE_LENGTH = 80
 
-/** Το markdown μιας γραμμής σε κομμάτια: απλό, έντονο, κώδικας. */
+/** The markdown of one line in pieces: plain, bold, code. */
 export const inlineRuns = (md: string): { text: string; bold?: true; code?: true }[] =>
   md
     .split(/(\*\*[^*]+\*\*|`[^`]+`)/)
@@ -43,13 +44,13 @@ export const inlineRuns = (md: string): { text: string; bold?: true; code?: true
     )
 
 /**
- * Ζωγραφίζει το outline. Το πρόθεμα (`1. `, `- `) είναι έξω από το κουμπί, ώστε η δεύτερη
- * γραμμή ενός σημείου να ξεκινά κάτω από το κείμενο. Τα σημάδια και το «νέο» μπαίνουν αχνά
- * μέσα στο κουμπί, για να αναδιπλώνονται μαζί με το σημείο.
+ * Draws the outline. The prefix (`1. `, `- `) is outside the button, so that the second
+ * line of a point starts below the text. The marks and the "new" go in dim
+ * inside the button, so that they wrap together with the point.
  */
 export async function renderOutline($: EngineInterface, e: Site, outline: Outline, onOpen: (id: string) => Promise<void>, lead = '') {
   const { Box, Text, Button, Markdown } = $.ui.resolve(e)
-  // τα σημάδια αχνά, το ◆N κίτρινο
+  // the marks dim, the ◆N yellow
   const marked = (text: string) =>
     markPieces(text).map(p => (p.isCount ? <Text color={COUNT_COLOR}>{p.text}</Text> : <Text dimColor>{p.text}</Text>))
   const threads = await read($, threadsState)
@@ -66,7 +67,7 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
       </Text>
     ))
 
-  // χωρίς «αφαιρέθηκε: τίποτα.», και χωρίς κενές γραμμές στο τέλος
+  // without "removed: nothing.", and without blank lines at the end
   const shown = blocks(outline.raw).filter(b => b.point !== undefined || !NOTHING_REMOVED.test(b.text.trim()))
   while (shown.at(-1)?.kind === 'blank') {
     shown.pop()
@@ -82,9 +83,9 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
       return <Markdown key={`md-${i}`} text={b.text} />
     }
     const point = b.point
-    // τίτλος ενότητας: αριθμημένο σημείο του πρώτου επιπέδου, σύντομο
+    // section title: a numbered first-level point, short
     const isTitle = point !== undefined && b.depth === 0 && /^\d+\.\s*$/.test(b.prefix) && b.text.length <= TITLE_LENGTH
-    // το πρόθεμα δεν στενεύει όταν το κείμενο δίπλα του δεν χωρά σε μία γραμμή
+    // the prefix does not shrink when the text next to it does not fit on one line
     const prefix =
       b.prefix === ''
         ? []
@@ -104,7 +105,7 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     const id = point.id
     const change = changes.get(id)
     const word = change === undefined ? undefined : changeWord[change]
-    // «· νέο»: η τελεία το χωρίζει από την πρόταση, για να μη διαβάζεται ως λέξη της
+    // "· new": the dot separates it from the sentence, so that it is not read as a word of the sentence
     const tail = [markText(marksFor(threads[id], sent.includes(id))), word === undefined ? '' : `· ${word}`]
       .filter(t => t !== '')
       .join('  ')
@@ -112,7 +113,7 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     return (
       <Box flexDirection="row" paddingLeft={b.depth * 3} {...(id === open ? { backgroundColor: OPEN_BACKGROUND } : {})}>
         {prefix}
-        {/* το Button δεν στενεύει μόνο του: χωρίς αυτό το Box το κείμενο αναδιπλώνεται σαν να μην υπάρχει πρόθεμα και βγαίνει έξω από το πλάτος */}
+        {/* the Button does not shrink by itself: without this Box the text wraps as if there were no prefix and goes past the width */}
         <Box flexDirection="column" flexGrow={1} flexShrink={1}>
           <Button key={id} plain onPress={() => onOpen(id)}>
             {runs(b.text, isTitle)}
@@ -123,8 +124,8 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     )
   })
 
-  // Συζητήσεις από επιλογή κειμένου, και, όταν δεν υπάρχει γραμμή σύνοψης για να τις ανοίξει,
-  // οι συζητήσεις σημείων που δεν είναι πια στο outline (π.χ. το AI άλλαξε όνομα σε ένα σημείο).
+  // Discussions from a text selection, and, when there is no summary line to open them,
+  // the discussions of points that are no longer in the outline (e.g. the AI renamed a point).
   const hasSummary = outline.points.some(p => p.kind === 'summary')
   const others = Object.values(threads).filter(
     t => t.id.startsWith('epilogi-') || (!hasSummary && !outline.points.some(p => p.id === t.id)),
@@ -149,7 +150,7 @@ export async function renderOutline($: EngineInterface, e: Site, outline: Outlin
     <Box flexDirection="row" {...(columns === undefined ? {} : { width: Math.min(columns, lead.length + TEXT_COLUMNS) })}>
       <Text>{lead}</Text>
       <Box flexDirection="column">
-        {/* κίτρινο κουτί OUTLINE: ότι αυτό είναι το outline της συζήτησης· το ζωγραφίζει το mod, δεν μπαίνει στη συζήτηση */}
+        {/* yellow OUTLINE box: it says this is the outline of the conversation; the mod draws it, it does not go into the conversation */}
         <Text>
           <Text bold backgroundColor={BADGE_BACKGROUND} color={BADGE_TEXT}>
             {badgeText(OUTLINE_LABEL)}

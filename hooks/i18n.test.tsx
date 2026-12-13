@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { langOf, TEXT } from './i18n'
 
-test('langOf: ελληνικά από «Greek», «ελληνικά», «el», «el-GR»· όλα τα άλλα αγγλικά, με το όνομά τους', () => {
+test('langOf: Greek from "Greek", "ελληνικά", "el", "el-GR"; everything else English, with its name', () => {
   for (const v of ['Greek', 'greek', 'Ελληνικά', 'el', 'el-GR', 'el_GR']) {
     expect(langOf(v).ui).toBe('el')
   }
@@ -13,7 +13,7 @@ test('langOf: ελληνικά από «Greek», «ελληνικά», «el», �
   expect(langOf('elvish').ui).toBe('en')
 })
 
-test('problems: ενικός και πληθυντικός· κενό χωρίς προβλήματα', () => {
+test('problems: singular and plural; empty with no problems', () => {
   expect(TEXT.el.problems(0, 0)).toBe('')
   expect(TEXT.el.problems(1, 0)).toBe('1 λάθος')
   expect(TEXT.el.problems(2, 0)).toBe('2 λάθη')
@@ -23,7 +23,7 @@ test('problems: ενικός και πληθυντικός· κενό χωρίς
   expect(TEXT.en.problems(1, 2)).toBe('1 wrong, 2 not found')
 })
 
-test('agreement: απλή φράση και στις δύο γλώσσες', () => {
+test('agreement: a plain phrase in both languages', () => {
   expect(TEXT.el.agreement(true)).toBe('✓ Τα δεδομένα συμφωνούν με το σημείο')
   expect(TEXT.el.agreement(false, 'δύο μέρη')).toBe('✗ Τα δεδομένα διαφωνούν: δύο μέρη')
   expect(TEXT.el.agreement(false)).toBe('✗ Τα δεδομένα διαφωνούν με το σημείο')

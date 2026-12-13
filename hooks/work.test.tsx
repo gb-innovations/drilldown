@@ -85,7 +85,7 @@ const pane = {
 const start = { cwd: '/', surface: 'terminal' as const, isInteractive: true }
 const threadOn = (world: World) => parseThread(world.disk.get(FILE) ?? '', EXPLAINED.file)
 
-test('κλικ: ένας agent drilldown:verifier, κανένα model.fork· όσο περιμένει «Ψάχνω και ελέγχω»· η αναφορά γίνεται εξήγηση από τα δεδομένα', async ($, on) => {
+test('click: one drilldown:verifier agent, no model.fork; while it waits, "Searching and checking"; the report becomes an explanation from the data', async ($, on) => {
   const world = setup(on)
   const { spawns, reportOf } = agents(on)
   await $.session.start(start)
@@ -98,7 +98,7 @@ test('κλικ: ένας agent drilldown:verifier, κανένα model.fork· ό�
   expect(spawns[0]?.subagentType).toBe('drilldown:verifier')
   expect(spawns[0]?.isBackground).toBe(true)
   expect(spawns[0]?.description.startsWith('drilldown: εξήγηση για')).toBe(true)
-  expect(spawns[0]?.prompt).toContain('✓ αν επιβεβαιώνεται')
+  expect(spawns[0]?.prompt).toContain('✓ if confirmed')
   expect(world.forks).toBe(0)
   expect((await panel.find({ type: 'Text', text: /^Ψάχνω και ελέγχω/, in: 'dots-work' }))?.text.trimEnd()).toBe('Ψάχνω και ελέγχω')
 
@@ -108,7 +108,7 @@ test('κλικ: ένας agent drilldown:verifier, κανένα model.fork· ό�
   expect((await panel.find({ type: 'Button', key: 'label-0' }))?.text).toBe('▾ Εξήγηση (από τα δεδομένα)')
 })
 
-test('χωρίς καταχώριση του τύπου, ο agent είναι general-purpose', async ($, on) => {
+test('with the type not registered, the agent is general-purpose', async ($, on) => {
   setup(on, {}, { register: false })
   const { spawns } = agents(on)
   await $.session.start(start)
@@ -118,7 +118,7 @@ test('χωρίς καταχώριση του τύπου, ο agent είναι gen
   expect(spawns[0]?.subagentType).toBe('general-purpose')
 })
 
-test('διπλό κλικ: ένας agent· σημείο με εξήγηση ανοίγει χωρίς agent', async ($, on) => {
+test('double click: one agent; a point with an explanation opens without an agent', async ($, on) => {
   setup(on, { [`${DIR}/1-odigies.md`]: formatThread({ ...EXPLAINED, id: 'odigies', path: '1', file: '1-odigies.md' }) })
   const { spawns } = agents(on)
   await $.session.start(start)
@@ -130,7 +130,7 @@ test('διπλό κλικ: ένας agent· σημείο με εξήγηση α�
   expect(spawns.length).toBe(1)
 })
 
-test('εξήγηση που σταμάτησε ή ήρθε κενή: κανένα μήνυμα, κόκκινη γραμμή, νέο κλικ ξαναξεκινά', async ($, on) => {
+test('explanation that stopped or came back empty: no message, red line, a new click starts again', async ($, on) => {
   const world = setup(on)
   const { spawns, reportOf } = agents(on)
   await $.session.start(start)
@@ -150,7 +150,7 @@ test('εξήγηση που σταμάτησε ή ήρθε κενή: κανέν�
   expect(spawns.length).toBe(3)
 })
 
-test('σημείο χωρίς εξήγηση αλλά με ερώτηση: το κλικ ξεκινά εξήγηση', async ($, on) => {
+test('point with no explanation but with a question: the click starts an explanation', async ($, on) => {
   setup(on, { [FILE]: formatThread({ ...EXPLAINED, turns: [{ who: 'user', text: 'γιατί;' }], flag: 'draft' }) })
   const { spawns } = agents(on)
   await $.session.start(start)
@@ -160,7 +160,7 @@ test('σημείο χωρίς εξήγηση αλλά με ερώτηση: το 
   expect(spawns[0]?.description.startsWith('drilldown: εξήγηση για')).toBe(true)
 })
 
-test('ερώτηση: ⚑, agent απάντησης με την ερώτηση, απάντηση από τα δεδομένα', async ($, on) => {
+test('question: ⚑, an answer agent with the question, answer from the data', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   const { spawns, reportOf } = agents(on)
   await $.session.start(start)
@@ -180,7 +180,7 @@ test('ερώτηση: ⚑, agent απάντησης με την ερώτηση, 
   expect(await panel.find({ type: 'Text', text: 'Απάντηση (από τα δεδομένα)' })).toBeDefined()
 })
 
-test('δύο Enter μαζί: μία ερώτηση γράφεται, ένας agent', async ($, on) => {
+test('two Enters at once: one question is written, one agent', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   const { spawns } = agents(on)
   await $.session.start(start)
@@ -194,7 +194,7 @@ test('δύο Enter μαζί: μία ερώτηση γράφεται, ένας ag
   expect(world.toasts).toContain('Περίμενε πρώτα την απάντηση.')
 })
 
-test('«Στείλε» όσο τρέχει έλεγχος: toast, το ⚑ μένει', async ($, on) => {
+test('"Send" while a check is running: toast, the ⚑ stays', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -209,7 +209,7 @@ test('«Στείλε» όσο τρέχει έλεγχος: toast, το ⚑ μέ�
   expect(threadOn(world).flag).toBe('draft')
 })
 
-test('τρίτος agent: toast και κόκκινη γραμμή', async ($, on) => {
+test('third agent: toast and red line', async ($, on) => {
   const world = setup(on)
   const { spawns } = agents(on)
   await $.session.start(start)
@@ -224,7 +224,7 @@ test('τρίτος agent: toast και κόκκινη γραμμή', async ($, o
   expect(await (await $.ui.mount(pane)).find({ type: 'Text', text: /Τρέχουν ήδη δύο έλεγχοι/ })).toBeDefined()
 })
 
-test('άρνηση spawn: κόκκινη γραμμή με τον λόγο', async ($, on) => {
+test('spawn denied: red line with the reason', async ($, on) => {
   setup(on)
   on('agent.spawn', () => ({ deny: 'όχι τώρα' }))
   await $.session.start(start)
@@ -234,7 +234,7 @@ test('άρνηση spawn: κόκκινη γραμμή με τον λόγο', asy
   expect(await (await $.ui.mount(pane)).find({ type: 'Text', text: /^Δεν βγήκε εξήγηση: όχι τώρα/ })).toBeDefined()
 })
 
-test('το κλείσιμο του πάνελ δεν σταματά τη δουλειά: η αναφορά γράφεται', async ($, on) => {
+test('closing the panel does not stop the work: the report is written', async ($, on) => {
   const world = setup(on)
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -246,7 +246,7 @@ test('το κλείσιμο του πάνελ δεν σταματά τη δου�
   expect(world.disk.get(FILE)).toContain('### AI · εξήγηση από τα δεδομένα')
 })
 
-test('δεν υπάρχουν πια κουμπιά «Ψάξε» και «Έλεγξε»· παλιά μηνύματα δείχνουν τους τίτλους τους', async ($, on) => {
+test('there are no "Search" and "Check" buttons any more; old messages show their titles', async ($, on) => {
   const old: PointThread = {
     ...EXPLAINED,
     turns: [
@@ -267,7 +267,7 @@ test('δεν υπάρχουν πια κουμπιά «Ψάξε» και «Έλε
   expect(lines).toEqual(['▸ Εξήγηση: παλιά εξήγηση', '▸ Ψάξιμο στα δεδομένα: ψάξιμο', '▸ Έλεγχος: έλεγχος'])
 })
 
-test('εξήγηση με ΣΥΜΦΩΝΙΑ: όχι βάζει ⚠· απάντηση με ναι το σβήνει· stopped δεν το αλλάζει', async ($, on) => {
+test('explanation with AGREEMENT: no sets ⚠; an answer with yes clears it; stopped does not change it', async ($, on) => {
   const world = setup(on)
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -284,7 +284,7 @@ test('εξήγηση με ΣΥΜΦΩΝΙΑ: όχι βάζει ⚠· απάντη
   expect(threadOn(world).conflict).toBeUndefined()
 })
 
-test('αναφορά agent της 0.3.0 πάει στο σημείο της, όχι στο κύριο chat', async ($, on) => {
+test('report from a 0.3.0 agent goes to its point, not to the main chat', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   on('agent.list', () => ({
     value: [{ id: 'old-1', description: 'drilldown: ψάξιμο για «πού βρίσκεται…» [pou-vrisketai]', type: 'Explore', status: 'running', kind: 'local_agent' } as unknown as AgentInfo],
@@ -298,7 +298,7 @@ test('αναφορά agent της 0.3.0 πάει στο σημείο της, ό�
   expect(world.disk.get(FILE)).toContain('### AI · ψάξιμο\nΒρήκα.')
 })
 
-test('αναφορά για σημείο που έφυγε από το outline: καταναλώνεται', async ($, on) => {
+test('report for a point that left the outline: it is consumed', async ($, on) => {
   const world = setup(on)
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -308,7 +308,7 @@ test('αναφορά για σημείο που έφυγε από το outline: 
   expect(await $.agent.report(reportOf(0, 'Εξήγηση.'))).toEqual({ consumed: 'drilldown' })
 })
 
-test('αναφορά χωρίς τη γραμμή ΣΥΜΦΩΝΙΑ (κομμένη ή χωρίς παράδοση): κανένα μήνυμα, κόκκινη γραμμή, νέο κλικ ξαναξεκινά', async ($, on) => {
+test('report without the AGREEMENT line (cut off or not delivered): no message, red line, a new click starts again', async ($, on) => {
   const world = setup(on)
   const { spawns, reportOf } = agents(on)
   await $.session.start(start)
@@ -324,7 +324,7 @@ test('αναφορά χωρίς τη γραμμή ΣΥΜΦΩΝΙΑ (κομμέν
   expect(spawns.length).toBe(2)
 })
 
-test('agent που τελείωσε χωρίς αναφορά δεν κρατά το σημείο ούτε θέση: νέο κλικ ξαναξεκινά', async ($, on) => {
+test('an agent that ended without a report holds neither the point nor a slot: a new click starts again', async ($, on) => {
   setup(on)
   const { spawns, end } = agents(on)
   await $.session.start(start)
@@ -340,7 +340,7 @@ test('agent που τελείωσε χωρίς αναφορά δεν κρατά 
   expect(spawns.length).toBe(4)
 })
 
-test('αναφορά δικού μας agent που ήρθε αφού ξεχάστηκε η δουλειά του γράφεται στο σημείο, όχι στο κύριο chat', async ($, on) => {
+test('a report from our own agent that came after its job was forgotten is written to the point, not to the main chat', async ($, on) => {
   const world = setup(on)
   const { reportOf, end } = agents(on)
   await $.session.start(start)
@@ -355,7 +355,7 @@ test('αναφορά δικού μας agent που ήρθε αφού ξεχάσ
 
 const fact = (i: number): string => FACTS[i] ?? ''
 
-test('όσο περιμένει: ένα fact για τη Ρώμη κάτω από το «Ψάχνω και ελέγχω»· φεύγει με την αναφορά', async ($, on) => {
+test('while waiting: a fact about Rome under "Searching and checking"; it goes away with the report', async ($, on) => {
   setup(on)
   mock.store(on)
   const { reportOf } = agents(on)
@@ -373,7 +373,7 @@ test('όσο περιμένει: ένα fact για τη Ρώμη κάτω απ�
   expect(await panel.find({ type: 'Text', text: 'Όσο περιμένεις, ένα fact για την αρχαία Ρώμη:' })).toBeUndefined()
 })
 
-test('η επόμενη αναμονή δείχνει το επόμενο fact· μετά το 50ό ξανά το 1ο', async ($, on) => {
+test('the next wait shows the next fact; after the 50th, the 1st again', async ($, on) => {
   setup(on)
   mock.store(on, { factNext: 49 })
   agents(on)
@@ -389,7 +389,7 @@ test('η επόμενη αναμονή δείχνει το επόμενο fact·
   expect(await panel.find({ type: 'Text', text: fact(49) })).toBeUndefined()
 })
 
-test('χωρίς store: η αναμονή ξεκινά κανονικά, με το 1ο fact', async ($, on) => {
+test('without store: the wait starts normally, with the 1st fact', async ($, on) => {
   setup(on)
   const { spawns } = agents(on)
   await $.session.start(start)
@@ -402,7 +402,7 @@ test('χωρίς store: η αναμονή ξεκινά κανονικά, με τ
   expect(await panel.find({ type: 'Text', text: fact(0) })).toBeDefined()
 })
 
-test('άκυρη θέση στο store: το 1ο fact, και η επόμενη αναμονή το 2ο', async ($, on) => {
+test('invalid position in the store: the 1st fact, and the next wait the 2nd', async ($, on) => {
   setup(on)
   mock.store(on, { factNext: -3 })
   agents(on)
@@ -423,7 +423,7 @@ const paneAt = (offset: number, bodyRows: number, bodyColumns: number, placement
   props: { ...pane.props, bodyColumns, placement, scroll: { offset, bodyRows } },
 })
 
-test('στο πλάι: πεδίο και κουμπιά στις τελευταίες ορατές γραμμές, κενό ίσου ύψους στο τέλος', async ($, on) => {
+test('at the side: field and buttons on the last visible lines, a blank of equal height at the end', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -437,7 +437,7 @@ test('στο πλάι: πεδίο και κουμπιά στις τελευτα�
   expect(footer?.props.height).toBe(4)
   expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(4)
   expect((await panel.find({ type: 'Box', key: 'blank' }))?.children.length).toBe(4)
-  // το `in` των τεστ ψάχνει μόνο μέσα σε Client· εδώ το πεδίο και τα κουμπιά βρίσκονται στα παιδιά του κάτω μέρους
+  // the tests' `in` searches only inside a Client; here the field and the buttons are in the children of the bottom part
   const inside = JSON.stringify(footer?.children)
   expect(inside).toContain('"key":"q"')
   expect(inside).toContain('"key":"send"')
@@ -446,7 +446,7 @@ test('στο πλάι: πεδίο και κουμπιά στις τελευτα�
   expect(buttons?.props.gap).toBeUndefined()
 })
 
-test('πάνελ πάνω από το πεδίο του chat: πεδίο και κουμπιά στο τέλος όπως πριν', async ($, on) => {
+test('panel above the chat input field: field and buttons at the end as before', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -460,7 +460,7 @@ test('πάνελ πάνω από το πεδίο του chat: πεδίο και 
   expect((await panel.find({ type: 'Box', key: 'buttons' }))?.props.columnGap).toBe(2)
 })
 
-test('η γραμμή κάθε στοιχείου έχει κλειδί label-<i> (εκεί κυλά το πάνελ όταν έρχεται νέο μήνυμα)', async ($, on) => {
+test('the line of each item has the key label-<i> (the panel scrolls there when a new message arrives)', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -470,7 +470,7 @@ test('η γραμμή κάθε στοιχείου έχει κλειδί label-<i
   expect((await panel.find({ type: 'Button', key: 'label-0' }))?.text.startsWith('▸ Εξήγηση:')).toBe(true)
 })
 
-test('desktop app: πεδίο και κουμπιά στο τέλος όπως πριν, ακόμα και στο πλάι', async ($, on) => {
+test('desktop app: field and buttons at the end as before, even at the side', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -480,7 +480,7 @@ test('desktop app: πεδίο και κουμπιά στο τέλος όπως �
   expect(await panel.find({ type: 'Box', key: 'footer' })).toBeUndefined()
 })
 
-test('κείμενο πιο κοντό από τη θέση του παραθύρου: το πάνελ φτάνει ως κάτω, το κάτω μέρος μένει μέσα', async ($, on) => {
+test('text shorter than the window position: the panel reaches the bottom, the bottom part stays inside', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -501,7 +501,7 @@ const textOf = async (panel: { find: (q: never) => Promise<{ text: string } | un
 const shows = async (panel: { findAll: (q: never) => Promise<{ text: string }[]> }, text: string) =>
   [...(await panel.findAll({ type: 'Text' } as never)), ...(await panel.findAll({ type: 'Markdown' } as never))].some(x => x.text.includes(text))
 
-test('άνοιγμα σημείου: κάθε στοιχείο κλειστό σε μία γραμμή με την πρώτη του πρόταση', async ($, on) => {
+test('opening a point: each item closed on one line with its first sentence', async ($, on) => {
   setup(on, { [FILE]: formatThread(asked) })
   agents(on)
   await $.session.start(start)
@@ -514,7 +514,7 @@ test('άνοιγμα σημείου: κάθε στοιχείο κλειστό σ
   expect(await shows(panel, 'σε κάθε frame')).toBe(false)
 })
 
-test('κλικ: ανοίγει με τις ενότητες κλειστές· κλικ σε ενότητα: ανοίγει· η ΣΥΜΦΩΝΙΑ φαίνεται', async ($, on) => {
+test('click: opens with the sections closed; click on a section: it opens; the AGREEMENT shows', async ($, on) => {
   setup(on, { [FILE]: formatThread(asked) })
   agents(on)
   await $.session.start(start)
@@ -536,7 +536,7 @@ test('κλικ: ανοίγει με τις ενότητες κλειστές· �
   expect((await textOf(panel, 'label-0'))?.startsWith('▸')).toBe(true)
 })
 
-test('νέα απάντηση: ανοίγει μόνη της· άνοιγμα του σημείου ξανά: όλα κλειστά', async ($, on) => {
+test('new answer: opens by itself; opening the point again: all closed', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -571,7 +571,7 @@ const openWith = async ($: Engine, on: On, t: PointThread, at = pane as typeof p
   return { world, spawns, panel: await $.ui.mount(at) }
 }
 
-test('μετρήσεις: στη γραμμή του κλειστού μηνύματος, κάτω από κλειστή ερώτηση, στον τίτλο της ενότητας', async ($, on) => {
+test('counts: on the line of the closed message, under a closed question, in the section title', async ($, on) => {
   const { panel } = await openWith($, on, marked)
 
   expect(await textOf(panel, 'label-0')).toBe('▸ Εξήγηση · 1 λάθος, 1 δεν βρέθηκε: μετρά μία φορά.')
@@ -583,7 +583,7 @@ test('μετρήσεις: στη γραμμή του κλειστού μηνύμ
   expect(await textOf(panel, 'sec-0-2')).toBe('▸ Πηγές')
 })
 
-test('ανοιχτό μήνυμα: μόνο η ετικέτα· η ετυμηγορία ως φράση, όχι η ΣΥΜΦΩΝΙΑ', async ($, on) => {
+test('open message: only the label; the verdict as a phrase, not the AGREEMENT', async ($, on) => {
   const { panel } = await openWith($, on, marked)
 
   await panel.press({ key: 'label-0' })
@@ -601,7 +601,7 @@ test('ανοιχτό μήνυμα: μόνο η ετικέτα· η ετυμηγ�
   expect(disagrees?.props.color).toBe('warning')
 })
 
-test('οι Πηγές και η γραμμή ΣΥΜΦΩΝΙΑ δεν μετράνε: ούτε στον τίτλο τους ούτε στο σύνολο', async ($, on) => {
+test('the Sources and the AGREEMENT line do not count: neither in their title nor in the total', async ($, on) => {
   const sourced =
     'Σύνοψη: μετρά μία φορά. ✓\n\n## Σύγκριση με το σημείο\n21,5′ ✗ λάθος: 22′\n\n## ΠΗΓΕΣ\n- ✗ λάθος: 22′ — data.json\n- ○ Δεν χρειάστηκε διαδίκτυο.\nΣΥΜΦΩΝΙΑ: όχι — ✗ 22′ αντί για 21,5′'
   const { panel } = await openWith($, on, { ...EXPLAINED, turns: [{ ...EXPLAINED.turns[0]!, text: sourced }] })
@@ -612,7 +612,7 @@ test('οι Πηγές και η γραμμή ΣΥΜΦΩΝΙΑ δεν μετρά�
   expect(await textOf(panel, 'sec-0-1')).toBe('▸ ΠΗΓΕΣ')
 })
 
-test('ανοιχτή ενότητα: το κείμενο με εσοχή 2', async ($, on) => {
+test('open section: the text indented by 2', async ($, on) => {
   const { panel } = await openWith($, on, marked)
 
   await panel.press({ key: 'label-0' })
@@ -621,7 +621,7 @@ test('ανοιχτή ενότητα: το κείμενο με εσοχή 2', asy
   expect(await shows(panel, '21,5′ ✗ λάθος: 22′')).toBe(true)
 })
 
-test('παλιά απάντηση: ανοίγει ισιωμένη, χωρίς μετρήσεις, με ετυμηγορία', async ($, on) => {
+test('old answer: opens unwrapped, without counts, with a verdict', async ($, on) => {
   const old =
     'Τα αρχεία επιβεβαιώνουν και τα δύο σημεία του outline\nμαζί. Επιβεβαιώνεται: commands/outline.md, γραμμή 4,\nκαι στο τεστ.\n\n## Αριθμοί\n- 50 commits αγγίζουν το drilldown. Επιβεβαιώνεται:\n  git log.\nΣΥΜΦΩΝΙΑ: ναι'
   const { panel } = await openWith($, on, { ...EXPLAINED, turns: [{ ...EXPLAINED.turns[0]!, text: old }] }, paneAt(0, 20, 89))
@@ -635,7 +635,7 @@ test('παλιά απάντηση: ανοίγει ισιωμένη, χωρίς �
   expect(await panel.find({ type: 'Text', text: '✓ Τα δεδομένα συμφωνούν με το σημείο' })).toBeDefined()
 })
 
-test('απάντηση χωρίς ΣΥΜΦΩΝΙΑ: καμία ετυμηγορία', async ($, on) => {
+test('answer without AGREEMENT: no verdict', async ($, on) => {
   const { panel } = await openWith($, on, { ...EXPLAINED, turns: [{ ...EXPLAINED.turns[0]!, text: 'Μόνο κείμενο.' }] })
 
   await panel.press({ key: 'label-0' })
@@ -643,27 +643,27 @@ test('απάντηση χωρίς ΣΥΜΦΩΝΙΑ: καμία ετυμηγορ�
   expect(await shows(panel, 'Μόνο κείμενο.')).toBe(true)
 })
 
-test('σε όλο το παράθυρο: κείμενο ως 110 στήλες, κάτω μέρος σε όλο το πλάτος', async ($, on) => {
+test('in the full window: text up to 110 columns, bottom part across the full width', async ($, on) => {
   const { panel } = await openWith($, on, EXPLAINED, paneAt(0, 40, 198, 'full'))
 
   expect((await panel.find({ type: 'Box', key: 'column' } as never))?.props.width).toBe(110)
   expect((await panel.find({ type: 'Box', key: 'footer' } as never))?.props.width).toBe(198)
 })
 
-test('στο πλάι: το κείμενο πιάνει όλο το πλάτος του πάνελ', async ($, on) => {
+test('at the side: the text takes the full width of the panel', async ($, on) => {
   const { panel } = await openWith($, on, EXPLAINED, paneAt(0, 20, 89))
 
   expect((await panel.find({ type: 'Box', key: 'column' } as never))?.props.width).toBe(89)
 })
 
-test('ο agent παίρνει το πλάτος του κειμένου: 110 σε όλο το παράθυρο', async ($, on) => {
+test('the agent gets the width of the text: 110 in the full window', async ($, on) => {
   const { panel, spawns } = await openWith($, on, EXPLAINED, paneAt(0, 40, 198, 'full'))
 
   await panel.input({ key: 'q', text: 'γιατί;' })
-  expect(spawns.at(-1)?.prompt).toContain('περίπου 110 χαρακτήρων')
+  expect(spawns.at(-1)?.prompt).toContain('about 110 characters wide')
 })
 
-test('απάντηση που ήρθε όσο έβλεπες άλλο σημείο: ανοιχτή όταν ξαναπάς σε αυτό', async ($, on) => {
+test('answer that came while you were viewing another point: open when you go back to it', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -679,7 +679,7 @@ test('απάντηση που ήρθε όσο έβλεπες άλλο σημεί
   expect((await textOf(panel, 'label-2'))?.startsWith('▾')).toBe(true)
 })
 
-test('κάθε 30 δευτερόλεπτα αναμονής το επόμενο fact, όχι πιο συχνά', async ($, on) => {
+test('every 30 seconds of waiting the next fact, not more often', async ($, on) => {
   const { clock } = setup(on)
   mock.store(on, { factNext: 7 })
   agents(on)
@@ -699,7 +699,7 @@ test('κάθε 30 δευτερόλεπτα αναμονής το επόμενο 
   expect(await panel.find({ type: 'Text', text: fact(9) })).toBeDefined()
 })
 
-test('μετά την απάντηση το fact δεν προχωρά· η επόμενη αναμονή συνεχίζει μετά το τελευταίο', async ($, on) => {
+test('after the answer the fact does not advance; the next wait continues after the last one', async ($, on) => {
   const { clock } = setup(on)
   mock.store(on, { factNext: 7 })
   const { reportOf } = agents(on)
@@ -717,7 +717,7 @@ test('μετά την απάντηση το fact δεν προχωρά· η επ
   expect(await panel.find({ type: 'Text', text: fact(9) })).toBeDefined()
 })
 
-test('όσο φαίνεται άλλο σημείο, το fact της αναμονής του δεν προχωρά', async ($, on) => {
+test('while another point is shown, the fact of its wait does not advance', async ($, on) => {
   const { clock } = setup(on)
   mock.store(on, { factNext: 7 })
   agents(on)
@@ -735,7 +735,7 @@ test('όσο φαίνεται άλλο σημείο, το fact της αναμο
   expect(await panel.find({ type: 'Text', text: fact(7) })).toBeDefined()
 })
 
-test('απάντηση και νέα ερώτηση μέσα στα ίδια 30 δευτερόλεπτα: η νέα αναμονή αλλάζει fact 30 δευτερόλεπτα μετά την αρχή της', async ($, on) => {
+test('answer and new question within the same 30 seconds: the new wait changes fact 30 seconds after its start', async ($, on) => {
   const { clock } = setup(on)
   mock.store(on, { factNext: 7 })
   const { reportOf } = agents(on)
@@ -748,7 +748,7 @@ test('απάντηση και νέα ερώτηση μέσα στα ίδια 30 
   await panel.input({ key: 'q', text: 'γιατί;' })
   expect(await panel.find({ type: 'Text', text: fact(8) })).toBeDefined()
 
-  // η παλιά αναμονή θα άλλαζε στα 30″ από την αρχή της· η νέα ξεκίνησε στα 20″ και αλλάζει στα 50″
+  // the old wait would change at 30″ from its start; the new one started at 20″ and changes at 50″
   await clock.advance(11_000)
   expect(await panel.find({ type: 'Text', text: fact(8) })).toBeDefined()
 
@@ -759,7 +759,7 @@ test('απάντηση και νέα ερώτηση μέσα στα ίδια 30 
   expect(await panel.find({ type: 'Text', text: fact(9) })).toBeDefined()
 })
 
-test('το fact πιάνει πάντα όσες γραμμές θέλει το μακρύτερο: το κάτω μέρος δεν μετακινείται όταν αλλάζει', async ($, on) => {
+test('the fact always takes as many lines as the longest one needs: the bottom part does not move when it changes', async ($, on) => {
   const { clock } = setup(on)
   mock.store(on, { factNext: 7 })
   agents(on)
@@ -775,7 +775,7 @@ test('το fact πιάνει πάντα όσες γραμμές θέλει το 
 
 const english = { lang: () => 'English' }
 
-test('πάνελ στα αγγλικά: τίτλος, κουμπιά, πεδίο, αναμονή', async ($, on) => {
+test('panel in English: title, buttons, field, wait', async ($, on) => {
   const world = setup(on, {}, english)
   mock.store(on, { factNext: 7 })
   agents(on)
@@ -792,7 +792,7 @@ test('πάνελ στα αγγλικά: τίτλος, κουμπιά, πεδίο
   expect(await panel.find({ type: 'Text', text: 'While you wait, a fact about ancient Rome:' })).toBeDefined()
 })
 
-test('μηνύματα στα αγγλικά: τίτλος μηνύματος, ⚠, γραμμή ΣΥΜΦΩΝΙΑ', async ($, on) => {
+test('messages in English: message title, ⚠, AGREEMENT line', async ($, on) => {
   const disagreed: PointThread = {
     ...EXPLAINED,
     conflict: 'two parts',
@@ -812,7 +812,7 @@ test('μηνύματα στα αγγλικά: τίτλος μηνύματος, �
   expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Send the fix to main chat')
 })
 
-test('«Στείλε» στα αγγλικά: ["…"] και Details:', async ($, on) => {
+test('"Send" in English: ["…"] and Details:', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) }, english)
   agents(on)
   await $.session.start(start)
@@ -823,7 +823,7 @@ test('«Στείλε» στα αγγλικά: ["…"] και Details:', async ($
   expect(world.filled.at(-1)).toContain('\nDetails: ')
 })
 
-test('αλλαγή της γλώσσας από το /config: η επόμενη ζωγραφική του πάνελ στα αγγλικά', async ($, on) => {
+test('language change from /config: the next render of the panel is in English', async ($, on) => {
   let value = 'Greek'
   setup(on, {}, { lang: () => value })
   on('config.set', () => ({ value: 'English' }))
@@ -837,7 +837,7 @@ test('αλλαγή της γλώσσας από το /config: η επόμενη 
   expect(await panel.find({ type: 'Text', text: 'Click a point in the outline.' })).toBeDefined()
 })
 
-test('facts στα αγγλικά: η ίδια θέση της λίστας, ύψος από τα αγγλικά', async ($, on) => {
+test('facts in English: the same position in the list, height from the English ones', async ($, on) => {
   setup(on, {}, english)
   mock.store(on, { factNext: 7 })
   agents(on)
@@ -849,7 +849,7 @@ test('facts στα αγγλικά: η ίδια θέση της λίστας, ύ�
   expect((await panel.find({ type: 'Box', key: 'fact' }))?.props.minHeight).toBe(Math.max(...FACTS_EN.map(f => textRows(f, 60))))
 })
 
-test('⚠ χωρίς λόγο, γραμμένο στα ελληνικά στο αρχείο: στα αγγλικά φαίνεται ο αγγλικός λόγος', async ($, on) => {
+test('⚠ without a reason, written in Greek in the file: in English the English reason shows', async ($, on) => {
   const noReason: PointThread = { ...EXPLAINED, conflict: 'τα δεδομένα διαφωνούν με το σημείο' }
   setup(on, { [FILE]: formatThread(noReason) }, english)
   agents(on)
@@ -860,7 +860,7 @@ test('⚠ χωρίς λόγο, γραμμένο στα ελληνικά στο �
   expect(await panel.find({ type: 'Text', text: '⚠ The data disagree: the data disagree with the point' })).toBeDefined()
 })
 
-test('Μεγάλωσε: όλο το παράθυρο, και το επόμενο σημείο ανοίγει κι αυτό μεγάλο', async ($, on) => {
+test('Expand: the full window, and the next point also opens large', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   mock.store(on)
   agents(on)
@@ -878,7 +878,7 @@ test('Μεγάλωσε: όλο το παράθυρο, και το επόμενο
   expect(world.placements.at(-1)).toBe('full')
 })
 
-test('με την επιλογή «μεγάλο» αποθηκευμένη, το πάνελ ανοίγει μεγάλο', async ($, on) => {
+test('with the "large" choice saved, the panel opens large', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   mock.store(on, { paneFull: true })
   agents(on)
@@ -888,7 +888,7 @@ test('με την επιλογή «μεγάλο» αποθηκευμένη, το
   expect(world.placements.at(-1)).toBe('full')
 })
 
-test('Μίκρυνε: πίσω στο πλάι, και το επόμενο σημείο στο πλάι', async ($, on) => {
+test('Shrink: back to the side, and the next point at the side', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   mock.store(on, { paneFull: true })
   agents(on)
@@ -905,7 +905,7 @@ test('Μίκρυνε: πίσω στο πλάι, και το επόμενο ση�
   expect(world.placements.at(-1)).toBeUndefined()
 })
 
-test('σε όλο το παράθυρο το κάτω μέρος μένει κάτω', async ($, on) => {
+test('in the full window the bottom part stays at the bottom', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -917,7 +917,7 @@ test('σε όλο το παράθυρο το κάτω μέρος μένει κά
   expect(footer?.props.top).toBe(23)
 })
 
-test('store που δεν διαβάζεται: το πάνελ ανοίγει στο πλάι', async ($, on) => {
+test('store that cannot be read: the panel opens at the side', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -927,7 +927,7 @@ test('store που δεν διαβάζεται: το πάνελ ανοίγει �
   expect(world.titles.at(-1)).toBe('Λεπτομέρειες')
 })
 
-test('Expand / Shrink στα αγγλικά', async ($, on) => {
+test('Expand / Shrink in English', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) }, english)
   agents(on)
   await $.session.start(start)
@@ -940,7 +940,7 @@ test('Expand / Shrink στα αγγλικά', async ($, on) => {
 })
 
 
-test('σε όλο το παράθυρο: γκρι φόντο που ακολουθεί το θέμα, σε όλο το πάνελ και πίσω από το κάτω μέρος· στο πλάι κανένα', async ($, on) => {
+test('in the full window: a gray background that follows the theme, over the whole panel and behind the bottom part; at the side none', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -956,7 +956,7 @@ test('σε όλο το παράθυρο: γκρι φόντο που ακολου
   expect((await side.find({ type: 'Box', key: 'footer' }))?.props.backgroundColor).toBeUndefined()
 })
 
-test('η αναμονή λέει ότι είναι fact για την αρχαία Ρώμη', async ($, on) => {
+test('the wait says it is a fact about ancient Rome', async ($, on) => {
   setup(on)
   mock.store(on, { factNext: 7 })
   agents(on)

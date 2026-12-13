@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { FACTS, FACTS_EN } from './facts'
 
-test('50 facts, όλα διαφορετικά, με τη σειρά της λίστας, το καθένα με πηγή στο τέλος', () => {
+test('50 facts, all different, in the order of the list, each with a source at the end', () => {
   expect(FACTS.length).toBe(50)
   expect(new Set(FACTS).size).toBe(50)
   expect(FACTS[0]?.startsWith('Στις ρωμαϊκές πολυκατοικίες (insulae)')).toBe(true)
@@ -12,10 +12,10 @@ test('50 facts, όλα διαφορετικά, με τη σειρά της λί�
   }
 })
 
-/** Οι αριθμοί ενός fact με τη σειρά τους (χωρίς τελείες και κόμματα χιλιάδων): ίδιοι στη μετάφραση. */
+/** The numbers of a fact in their order (without thousands dots and commas): the same in the translation. */
 const numbers = (f: string): string[] => f.replace(/(\d)[.,](?=\d)/g, '$1').match(/\d+/g) ?? []
 
-test('FACTS_EN: 50, με τη σειρά των ελληνικών, ίδιοι αριθμοί και πηγή μετά το «— »', () => {
+test('FACTS_EN: 50, in the order of the Greek ones, the same numbers, and a source after "— "', () => {
   expect(FACTS_EN.length).toBe(50)
   expect(new Set(FACTS_EN).size).toBe(50)
   expect(FACTS_EN[0]?.startsWith('In Roman apartment blocks (insulae)')).toBe(true)

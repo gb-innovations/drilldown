@@ -1,4 +1,4 @@
-// Το κείμενο του AI στο πάνελ, χωρισμένο ώστε πίνακες και διαγράμματα να ζωγραφίζονται χωρίς να σπάνε.
+// The AI's text in the panel, split so that tables and diagrams are drawn without breaking.
 
 export type Part =
   | { kind: 'md'; text: string }
@@ -17,21 +17,21 @@ const cells = (line: string): string[] =>
     .split('|')
     .map(c => c.trim())
 
-/** Αρχή μπλοκ που δεν ενώνεται με την προηγούμενη γραμμή: στοιχείο λίστας, παράθεση, τίτλος, πίνακας. */
+/** Start of a block that is not joined to the previous line: list item, quote, heading, table. */
 const BLOCK = /^\s*(?:[-*+>#|]|\d+[.)](?:\s|$))/
-/** Διαχωριστικό (`---`, `***`, `___`) ή υπογράμμιση τίτλου (`===`): δεν ενώνεται με τίποτα. */
+/** Separator (`---`, `***`, `___`) or heading underline (`===`): it is joined to nothing. */
 const RULE = /^\s*([-*_=])(?:\s*\1){2,}\s*$/
-/** Γραμμή που δεν δέχεται συνέχεια: τίτλος, παράθεση, πίνακας, ή που τελειώνει σε δύο κενά ή `\`. */
+/** A line that takes no continuation: heading, quote, table, or one that ends in two spaces or `\`. */
 const HOLD = /^\s*[#>|]|( {2}|\\)$/
 /**
- * Μια γραμμή που έσπασε το AI πιάνει σχεδόν όλο το πλάτος που του δόθηκε (60 ή παραπάνω). Πιο κοντές γραμμές, όπως
- * «Πριν: 60» και «Μετά: 110», γράφτηκαν χωριστές επίτηδες.
+ * A line the AI broke takes almost all the width it was given (60 or more). Shorter lines, such as
+ * "Before: 60" and "After: 110", were written separate on purpose.
  */
 const WRAPPED = 40
 
 /**
- * Ενώνει τις γραμμές μιας παραγράφου (και τη συνέχεια ενός στοιχείου λίστας) που το AI έσπασε μόνο του, ώστε το
- * κείμενο να γεμίζει το πλάτος του πάνελ. Κενές γραμμές, λίστες, τίτλοι, παραθέσεις, πίνακες και κώδικας μένουν.
+ * Joins the lines of a paragraph (and the continuation of a list item) that the AI broke on its own, so that the
+ * text fills the width of the panel. Blank lines, lists, headings, quotes, tables and code stay as they are.
  */
 export const reflow = (md: string): string => {
   const out: string[] = []
@@ -56,7 +56,7 @@ export const reflow = (md: string): string => {
   return out.join('\n')
 }
 
-/** Χωρίζει markdown σε απλό κείμενο, πίνακες και μπλοκ κώδικα (διαγράμματα). */
+/** Splits markdown into plain text, tables and code blocks (diagrams). */
 export const splitMarkdown = (md: string): Part[] => {
   const lines = md.split('\n')
   const out: Part[] = []
@@ -98,10 +98,10 @@ export const splitMarkdown = (md: string): Part[] => {
   return out
 }
 
-/** Χωρίς τα σύμβολα του markdown (έντονα, κώδικας): ό,τι φαίνεται. */
+/** Without the markdown symbols (bold, code): what is shown. */
 export const plainCell = (cell: string): string => cell.replace(/\*\*|`/g, '')
 
-/** Το πλάτος ενός πίνακα όπως ζωγραφίζεται: κάθε στήλη + 3 (περιθώρια και |), + 1. */
+/** The width of a table as drawn: each column + 3 (padding and |), + 1. */
 export const tableWidth = (t: { header: string[]; rows: string[][] }): number => {
   const all = [t.header, ...t.rows]
   const columns = Math.max(...all.map(r => r.length))

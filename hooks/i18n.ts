@@ -1,15 +1,15 @@
-// Η γλώσσα του drilldown: από τη ρύθμιση «Language» του /config. Το AI γράφει σε αυτήν· τα σταθερά κείμενα που βλέπει ο
-// χρήστης είναι ελληνικά όταν η ρύθμιση είναι ελληνικά, αλλιώς αγγλικά (σχέδιο 2026-12-02-drilldown-language-design.md).
+// The language of drilldown: from the "Language" setting in /config. The AI writes in it; the fixed texts the user
+// sees are Greek when the setting is Greek, otherwise English (design 2026-12-02-drilldown-language-design.md).
 import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 export type Ui = 'el' | 'en'
-/** `name`: η τιμή της ρύθμισης όπως τη γράφει ο χρήστης ('' όταν λείπει)· `ui`: η γλώσσα των σταθερών κειμένων. */
+/** `name`: the value of the setting as the user writes it ('' when missing); `ui`: the language of the fixed texts. */
 export type Lang = { name: string; ui: Ui }
 
 const GREEK = /greek|ελληνικ|^el(?:$|[-_])/i
 
-/** Από την τιμή της ρύθμισης: ελληνικά για «Greek», «Ελληνικά», «el», «el-GR»· όλα τα άλλα αγγλικά. */
+/** From the value of the setting: Greek for "Greek", "Ελληνικά", "el", "el-GR"; everything else English. */
 export const langOf = (value: unknown): Lang => {
   const name = typeof value === 'string' ? value.trim() : ''
 
@@ -18,7 +18,7 @@ export const langOf = (value: unknown): Lang => {
 
 export const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
-/** Η γλώσσα της ρύθμισης τώρα. Δεν πετά ποτέ σφάλμα: ό,τι δεν διαβάζεται μετρά ως «χωρίς ρύθμιση». */
+/** The language of the setting now. It never throws an error: anything that cannot be read counts as "no setting". */
 export async function readLang($: EngineInterface): Promise<Lang> {
   try {
     const row = (await $.config.list()).find(r => r.key === 'language')
@@ -29,7 +29,7 @@ export async function readLang($: EngineInterface): Promise<Lang> {
   }
 }
 
-/** Ξαναδιαβάζει τη ρύθμιση και την κρατά στο `lang`: ό,τι ζωγραφίζεται μετά τη χρησιμοποιεί. */
+/** Reads the setting again and keeps it in `lang`: whatever is drawn after that uses it. */
 export async function refreshLang($: EngineInterface): Promise<void> {
   const lang = await readLang($)
   await update($, langState, () => lang)
@@ -37,11 +37,11 @@ export async function refreshLang($: EngineInterface): Promise<void> {
 
 export type Texts = {
   paneTitle: string
-  /** δίπλα στο κουτί OUTLINE πάνω από το outline, όπου τα σημεία πατιούνται */
+  /** next to the OUTLINE box above the outline, where the points can be clicked */
   outlineHeader: string
-  /** το ίδιο όπου τα σημεία δεν πατιούνται (χωρίς πλήρη οθόνη) */
+  /** the same where the points cannot be clicked (without full screen) */
   outlineHeaderStatic: string
-  /** δίπλα στο κουτί DRILLDOWN στην κορυφή του πάνελ, όταν είναι ανοιχτό σημείο */
+  /** next to the DRILLDOWN box at the top of the panel, when a point is open */
   paneHeader: string
   clickPoint: string
   oldPoints: string
@@ -88,9 +88,9 @@ export type Texts = {
   change: { new: string; changed: string; fixed: string }
   otherConversations: string
   drillDescription: string
-  /** Η γραμμή ΣΥΜΦΩΝΙΑ ως απλή φράση, πρώτη στο ανοιχτό μήνυμα. */
+  /** The AGREEMENT line as a plain phrase, first in the open message. */
   agreement: (agrees: boolean, reason?: string) => string
-  /** Πόσα ✗ και ○ έχει ένα κείμενο, π.χ. «1 λάθος, 2 δεν βρέθηκαν»· κενό όταν δεν έχει κανένα. */
+  /** How many ✗ and ○ a text has, e.g. "1 wrong, 2 not found"; empty when it has none. */
   problems: (wrong: number, missing: number) => string
 }
 

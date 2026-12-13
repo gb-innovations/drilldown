@@ -6,7 +6,7 @@ import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsO
 const ai = (kind: Turn['kind'], text = 'x'): Turn => ({ who: 'ai', kind, text })
 const me = (text = 'q'): Turn => ({ who: 'user', text })
 
-test('itemsOf: εξήγηση μόνη· ερώτηση με την απάντησή της· ερώτηση που περιμένει· παλιό ψάξιμο μόνο', () => {
+test('itemsOf: an explanation alone; a question with its answer; a question that is waiting; an old search alone', () => {
   expect(itemsOf([ai('explain'), me(), ai('answer'), ai('search'), me()])).toEqual([
     { first: 0, last: 0 },
     { first: 1, last: 2 },
@@ -15,7 +15,7 @@ test('itemsOf: εξήγηση μόνη· ερώτηση με την απάντη
   ])
 })
 
-test('sectionsOf: τίτλοι ## και κεφαλαία· ΣΥΜΦΩΝΙΑ χωριστά· όχι μέσα σε κώδικα ή πίνακα', () => {
+test('sectionsOf: ## and all-capitals titles; the AGREEMENT line separately; not inside code or a table', () => {
   const text = [
     'Σύνοψη: δεν αλλάζει.',
     '',
@@ -40,13 +40,13 @@ test('sectionsOf: τίτλοι ## και κεφαλαία· ΣΥΜΦΩΝΙΑ χ�
   expect(sectionsOf('Μόνο κείμενο.')).toEqual({ intro: 'Μόνο κείμενο.', sections: [], agreement: null })
 })
 
-test('firstLine: η πρώτη πρόταση χωρίς markdown και χωρίς «Σύνοψη:», κομμένη με «…»', () => {
+test('firstLine: the first sentence without markdown and without "Σύνοψη:", cut with "…"', () => {
   expect(firstLine('**Σύνοψη:** Στο `master` κανένας scheduler. Μετά άλλα.', 80)).toBe('Στο master κανένας scheduler.')
   expect(firstLine('### 1. Αρχεία\n\nanalyze.py', 80)).toBe('analyze.py')
   expect(firstLine('α'.repeat(30), 10)).toBe(`${'α'.repeat(9)}…`)
 })
 
-test('sectionsOf: ΣΥΜΦΩΝΙΑ με έντονα ή όχι τελευταία βγαίνει χωριστά, και δεν γίνεται τίτλος', () => {
+test('sectionsOf: the AGREEMENT line in bold or not last comes out separately, and does not become a title', () => {
   const bold = sectionsOf('Σύνοψη.\n## Α\nx\n**ΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια**')
   expect(bold.agreement).toBe('**ΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια**')
   expect(bold.sections).toEqual([{ title: 'Α', body: 'x' }])
@@ -56,17 +56,17 @@ test('sectionsOf: ΣΥΜΦΩΝΙΑ με έντονα ή όχι τελευταί�
   expect(notLast.sections).toEqual([{ title: 'Α', body: 'x\n(σημείωση)' }])
 })
 
-test('firstLine: «Σύνοψη:» μόνο του δεν αφήνει κενή γραμμή· οι συντομογραφίες δεν κόβουν την πρόταση', () => {
+test('firstLine: "Σύνοψη:" on its own does not leave an empty line; abbreviations do not cut the sentence', () => {
   expect(firstLine('**Σύνοψη:**\nΣτο master κανένας scheduler. Μετά.', 80)).toBe('Στο master κανένας scheduler.')
   expect(firstLine('Το Watch μετρά π.χ. τα βήματα στο 4.1. Μετά άλλα.', 80)).toBe('Το Watch μετρά π.χ. τα βήματα στο 4.1.')
 })
 
-test('questionLine: ολόκληρη η πρώτη γραμμή της ερώτησης, κομμένη με «…»', () => {
+test('questionLine: the whole first line of the question, cut with "…"', () => {
   expect(questionLine('Είδα το 4.1. Γιατί αλλάζει;\nκαι άλλα', 80)).toBe('Είδα το 4.1. Γιατί αλλάζει;')
   expect(questionLine('α'.repeat(30), 10)).toBe(`${'α'.repeat(9)}…`)
 })
 
-test('itemsOf: ερώτηση μαζί μόνο με απάντηση· παλιό ψάξιμο μετά από ερώτηση μένει μόνο του', () => {
+test('itemsOf: a question goes together only with an answer; an old search after a question stays alone', () => {
   expect(itemsOf([me(), ai('search'), ai('answer')])).toEqual([
     { first: 0, last: 0 },
     { first: 1, last: 1 },
@@ -74,20 +74,20 @@ test('itemsOf: ερώτηση μαζί μόνο με απάντηση· παλι
   ])
 })
 
-test('firstLine: βγάζει και το «Summary:»', () => {
+test('firstLine: also removes "Summary:"', () => {
   expect(firstLine('Summary: It counts once. More.', 80)).toBe('It counts once.')
 })
 
 
-test('problemsOf: μετρά ✗ και ○, όχι ✓ και ↗, όχι μέσα σε κώδικα', () => {
+test('problemsOf: counts ✗ and ○, not ✓ and ↗, not inside code', () => {
   expect(problemsOf('α ✓\nβ ✗ λάθος: 3\nγ ○ δεν βρέθηκε\nδ ○ δεν βρέθηκε\nε ↗ από το διαδίκτυο\n```\n○ ✗\n```')).toEqual({ wrong: 1, missing: 2 })
 })
 
-test('problemsOf: οι παλιές λέξεις δεν μετράνε', () => {
+test('problemsOf: the old words do not count', () => {
   expect(problemsOf('Επιβεβαιώνεται: x. Το λάθος ήταν εδώ, δεν βρέθηκε.')).toEqual({ wrong: 0, missing: 0 })
 })
 
-test('isSourcesTitle: «Πηγές» και «Sources», με ή χωρίς τόνους και «:»· όχι άλλοι τίτλοι', () => {
+test('isSourcesTitle: "Πηγές" and "Sources", with or without accents and ":"; not other titles', () => {
   for (const title of ['Πηγές', 'ΠΗΓΕΣ', 'πηγές:', 'Sources', 'SOURCES']) {
     expect(isSourcesTitle(title)).toBe(true)
   }

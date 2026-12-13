@@ -2,9 +2,9 @@ export type PointKind = 'item' | 'para' | 'summary'
 
 export type OutlinePoint = {
   id: string
-  /** π.χ. "3.2"· "" για παράγραφο ή σημείο χωρίς αριθμό */
+  /** e.g. "3.2"; "" for a paragraph or a point without a number */
   path: string
-  /** το κείμενο του σημείου, χωρίς σχόλια */
+  /** the text of the point, without comments */
   text: string
   depth: 0 | 1 | 2
   kind: PointKind
@@ -17,9 +17,9 @@ export type Outline = {
   version: number | null
   title: string
   points: OutlinePoint[]
-  /** το markdown χωρίς σχόλια */
+  /** the markdown without comments */
   body: string
-  /** το κείμενο με τα σχόλια, από την κεφαλή και μετά */
+  /** the text with the comments, from the header onward */
   raw: string
 }
 
@@ -27,25 +27,25 @@ export type Turn = {
   who: 'user' | 'ai'
   text: string
   kind?: 'explain' | 'answer' | 'search' | 'check'
-  /** γράφτηκε από agent που έλεγξε κάθε ισχυρισμό στα δεδομένα */
+  /** written by an agent that checked every claim against the data */
   checked?: true
 }
 
 export type PointThread = {
   id: string
   path: string
-  /** πρώτες λέξεις του σημείου με … */
+  /** first words of the point with … */
   label: string
-  /** το γονικό σημείο· «επιλογή» για συζήτηση από επιλεγμένο κείμενο */
+  /** the parent point; "selection" for a discussion from selected text */
   crumb: string
   file: string
   turns: Turn[]
   flag: 'none' | 'draft' | 'ok'
-  /** στάλθηκε στο κύριο chat (κρατά το ✓ και μετά από /compact) */
+  /** sent to the main chat (keeps the ✓ even after /compact) */
   sent?: true
-  /** πόσα μηνύματα δόθηκαν στο AI για την τελευταία έκδοση του outline */
+  /** how many messages were given to the AI for the latest version of the outline */
   seen?: number
-  /** το ψάξιμο ή ο έλεγχος βρήκε ότι τα δεδομένα διαφωνούν με το σημείο: ο λόγος (⚠) */
+  /** the search or the check found that the data disagree with the point: the reason (⚠) */
   conflict?: string
 }
 
@@ -57,23 +57,23 @@ declare module 'claude-code' {
       open: string | null
       busy: string | null
       sent: string[]
-      /** η γλώσσα της ρύθμισης «Language» του /config· `ui`: ελληνικά ή αγγλικά για τα σταθερά κείμενα */
+      /** the language of the "Language" setting in /config; `ui`: Greek or English for the fixed texts */
       lang: { name: string; ui: 'el' | 'en' }
-      /** μήνυμα αποτυχίας του AI του πάνελ, για το σημείο `id` */
+      /** failure message of the panel's AI, for the point `id` */
       failure: { id: string; text: string } | null
-      /** agentId (ή `pending:<σημείο>`) → η δουλειά του πάνελ στο παρασκήνιο: εξήγηση ή απάντηση για ένα σημείο */
-      /** σημείο → ποια στοιχεία και ενότητες είναι ανοιχτά στο πάνελ */
+      /** agentId (or `pending:<point>`) → the panel's work in the background: an explanation or an answer for a point */
+      /** point → which items and sections are open in the panel */
       folds: Record<string, string[]>
-      /** σημείο → στοιχεία που ήρθαν όσο το πάνελ έδειχνε άλλο σημείο */
+      /** point → items that arrived while the panel showed another point */
       fresh: Record<string, string[]>
       work: Record<
         string,
         {
           id: string
           kind: 'explain' | 'answer'
-          /** η θέση του fact για τη Ρώμη που δείχνει η αναμονή */
+          /** the position of the Rome fact that the wait shows */
           fact?: number
-          /** ο αριθμός αυτής της αναμονής: η αλλαγή του fact κάθε λεπτό συνεχίζει μόνο για την ίδια αναμονή */
+          /** the number of this wait: changing the fact every minute goes on only for the same wait */
           wait?: number
         }
       >

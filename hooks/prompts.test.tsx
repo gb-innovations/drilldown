@@ -20,163 +20,192 @@ const EL: Lang = { name: 'Greek', ui: 'el' }
 const EN: Lang = { name: 'English', ui: 'en' }
 const BASE = { lang: EL, outline: OUTLINE!, t: T, pointText: 'Μετρά κάθε στοιχείο', root: '/work/my-project', transcriptPath: '/h/.claude/projects/x/s.jsonl', width: 52 }
 
-test('verifiedPrompt για εξήγηση: σημείο, outline, ιστορικό, υπολογισμοί, επιβεβαιώνεται, (εκτίμηση), πλάτος, ΣΥΜΦΩΝΙΑ', () => {
+test('verifiedPrompt for an explanation: point, outline, history, calculations, confirmed, (estimate), width, agreement line', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
 
   for (const part of [
-    'Εξήγησε αναλυτικά',
-    'Το σημείο 3 (Μετρά κάθε στοιχείο): Μετρά κάθε στοιχείο',
+    'Explain this point of a conversation in detail',
+    'The point 3 (Μετρά κάθε στοιχείο): Μετρά κάθε στοιχείο',
     OUTLINE!.body,
-    '- ο φάκελος του project: /work/my-project',
+    '- the project folder: /work/my-project',
     '/h/.claude/projects/x/s.jsonl',
     'python3, jq',
-    'Μην εμπιστευτείς',
-    '✓ αν επιβεβαιώνεται',
-    '«(εκτίμηση)»',
-    'περίπου 52 χαρακτήρων',
-    'ΣΥΜΦΩΝΙΑ: ναι',
+    'Do not trust',
+    '✓ if confirmed',
+    '«(estimate)»',
+    'about 52 characters wide',
+    'AGREEMENT: yes',
   ]) {
     expect(p).toContain(part)
   }
 })
 
-test('verifiedPrompt για απάντηση: η ερώτηση, και μηνύματα κομμένα στο τέλος τους', () => {
+test('verifiedPrompt for an answer: the question, and long messages cut, keeping their end', () => {
   const long = `${'α'.repeat(10000)}ΤΕΛΟΣ`
   const p = verifiedPrompt({ ...BASE, kind: 'answer', question: 'γιατί τόσο;', t: { ...T, turns: [{ who: 'ai', kind: 'explain', text: long }] } })
 
   expect(p).toContain('«γιατί τόσο;»')
   expect(p).toContain('ΤΕΛΟΣ')
-  expect(p.length).toBeLessThan(10000)
+  expect(p).not.toContain('α'.repeat(6000))
 })
 
-test('επιβεβαίωση μόνο από αρχεία ή αποτελέσματα εργαλείων, όχι από όσα είπε το AI ή ο χρήστης', () => {
+test('confirmed only by files or tool results, not by what the AI or the user said', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
 
   expect(p).toContain('tool_result')
-  expect(p).toContain('δεν επιβεβαιώνει τίποτα')
-  expect(VERIFIER_PROMPT).toContain('δεν επιβεβαιώνει τίποτα')
+  expect(p).toContain('confirms nothing')
+  expect(VERIFIER_PROMPT).toContain('confirms nothing')
 })
 
-test('ο agent παραδίδει την αναφορά ολόκληρη, με το εργαλείο παράδοσης αν το έχει', () => {
-  expect(VERIFIER_PROMPT).toContain('εργαλείο παράδοσης')
-  expect(VERIFIER_PROMPT).toContain('ΣΥΜΦΩΝΙΑ')
+test('the agent delivers its whole report, with the delivery tool if it has one', () => {
+  expect(VERIFIER_PROMPT).toContain('delivery tool')
+  expect(VERIFIER_PROMPT).toContain('AGREEMENT')
 })
 
-test('διαδίκτυο: ψάχνει μόνο για ό,τι είναι έξω από το project, και γράφει «από το διαδίκτυο», ποτέ «επιβεβαιώνεται»', () => {
+test('web: searches only for what is outside the project, and marks it «from the web», never «confirmed»', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'answer', question: 'αλλάζει; ψάξε online' })
 
   expect(p).toContain('WebSearch')
-  expect(p).toContain('έξω από το project')
-  expect(p).toContain('↗ (από το διαδίκτυο)')
-  expect(p).toContain('ποτέ ✓ ή ✗')
-  expect(VERIFIER_PROMPT).toContain('↗ (από το διαδίκτυο)')
-  expect(VERIFIER_PROMPT).toContain('ποτέ ✓ ή ✗')
+  expect(p).toContain('outside the project')
+  expect(p).toContain('↗ (from the web)')
+  expect(p).toContain('never ✓ or ✗')
+  expect(VERIFIER_PROMPT).toContain('↗ (from the web)')
+  expect(VERIFIER_PROMPT).toContain('never ✓ or ✗')
 })
 
-test('διαδίκτυο στους ισχυρισμούς: τέταρτη ετικέτα «από το διαδίκτυο»· «(εκτίμηση)» μόνο αν δεν βρέθηκε πουθενά· όριο αναζητήσεων', () => {
+test('web in the claims: a fourth mark «from the web»; «(estimate)» only if found nowhere; a limit on searches', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
 
-  expect(p).toContain('↗ από το διαδίκτυο· ○ δεν βρέθηκε')
-  expect(p).toContain('ούτε στα δεδομένα ούτε στο διαδίκτυο')
-  expect(p).toContain('Το πολύ 3 αναζητήσεις ή σελίδες')
+  expect(p).toContain('↗ from the web; ○ not found')
+  expect(p).toContain('neither in the data nor on the web')
+  expect(p).toContain('At most 3 searches or pages')
 })
 
-test('ΣΥΜΦΩΝΙΑ από σελίδα: ο λόγος το λέει, και μια σελίδα δεν σβήνει διαφωνία των δεδομένων', () => {
+test('agreement from a page: the reason says so, and a page does not clear a disagreement of the data', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'answer', question: 'αλλάζει;' })
 
-  expect(p).toContain('ο λόγος ξεκινά με «(από το διαδίκτυο)»')
-  expect(p).toContain('μια σελίδα δεν αρκεί για «ΣΥΜΦΩΝΙΑ: ναι»')
+  expect(p).toContain('the reason starts with «(from the web)»')
+  expect(p).toContain('a page is not enough for «AGREEMENT: yes»')
   expect(conclusionPrompt(OUTLINE!, { ...T, conflict: '(από το διαδίκτυο) 10 μέρες', turns: [{ who: 'ai', kind: 'answer', text: 'x' }] }, EL)).toContain(
-    'ή μια σελίδα, όπου ο λόγος το λέει',
+    'or a page, where the reason says so',
   )
 })
 
-test('ο agent γράφει τους τίτλους των ενοτήτων ως ## Τίτλος', () => {
-  expect(verifiedPrompt({ ...BASE, kind: 'explain' })).toContain('## Τίτλος')
+test('the agent writes section titles as ## Title', () => {
+  expect(verifiedPrompt({ ...BASE, kind: 'explain' })).toContain('## Title')
 })
 
-test('langLine: ελληνικά όπως σήμερα· άλλη γλώσσα με όνομα· χωρίς ρύθμιση η γλώσσα της συζήτησης', () => {
-  expect(langLine(EL)).toBe('Ελληνικά, απλή γλώσσα, χωρίς μεταφορές.')
-  expect(langLine({ name: 'French', ui: 'en' })).toContain('στα French')
-  expect(langLine({ name: 'French', ui: 'en' })).toContain('Η γραμμή ΣΥΜΦΩΝΙΑ γράφεται στα ελληνικά, ακριβώς όπως δίνεται, ακόμη κι εκεί που είναι μέσα σε «»· μόνο ο λόγος μετά το «—» στη γλώσσα σου')
-  expect(langLine({ name: 'French', ui: 'en' })).toContain('τα σημάδια <!--dd:…--> μένουν ακριβώς όπως είναι')
-  expect(langLine({ name: '', ui: 'en' })).toContain('στη γλώσσα που χρησιμοποιεί ο χρήστης στη συζήτηση')
+test('langLine: Greek when the setting is Greek; another language by name; without a setting, the language of the conversation', () => {
+  expect(langLine(EL)).toContain('write in Greek, in plain language, without metaphors')
+  expect(langLine({ name: 'French', ui: 'en' })).toContain('write in French')
+  for (const lang of [EL, { name: 'French', ui: 'en' } as Lang]) {
+    expect(langLine(lang)).toContain('The AGREEMENT line is written in English, exactly as given, even where it appears inside «»; only the reason after the «—» is in your language')
+    expect(langLine(lang)).toContain('The <!--dd:…--> markers also stay exactly as they are')
+  }
+  expect(langLine({ name: '', ui: 'en' })).toContain('in the language the user uses in the conversation')
 })
 
-test('οδηγίες με αγγλικά: η γραμμή γλώσσας αντί για «Ελληνικά»· η ΣΥΜΦΩΝΙΑ μένει', () => {
-  const v = verifiedPrompt({ ...BASE, lang: EN, kind: 'explain' })
-  expect(v).toContain(langLine(EN))
-  expect(v).not.toContain('Ελληνικά, απλή γλώσσα')
-  expect(v).toContain('ΣΥΜΦΩΝΙΑ: ναι')
+test('every prompt carries the language line, Greek included; the agreement line stays in English', () => {
+  for (const lang of [EL, EN]) {
+    const v = verifiedPrompt({ ...BASE, lang, kind: 'explain' })
+    expect(v).toContain(langLine(lang))
+    expect(v).toContain('AGREEMENT: yes')
 
-  const o = outlinePrompt(EN, null)
-  expect(o).toContain(`- ${langLine(EN)}`)
-  expect(o).not.toContain('Ελληνικά, απλή γλώσσα')
-  expect(outlinePrompt(EL, null)).toContain('- Ελληνικά, απλή γλώσσα, χωρίς μεταφορές.')
+    expect(outlinePrompt(lang, null)).toContain(`- ${langLine(lang)}`)
 
-  const asked: PointThread = { ...T, turns: [{ who: 'ai', kind: 'answer', text: 'x' }] }
-  expect(conclusionPrompt(OUTLINE!, asked, EN).endsWith(langLine(EN))).toBe(true)
-  expect(conclusionPrompt(OUTLINE!, asked, EL).endsWith('Μόνο αυτό.')).toBe(true)
+    const asked: PointThread = { ...T, turns: [{ who: 'ai', kind: 'answer', text: 'x' }] }
+    expect(conclusionPrompt(OUTLINE!, asked, lang).endsWith(langLine(lang))).toBe(true)
+  }
+  expect(verifiedPrompt({ ...BASE, lang: EN, kind: 'explain' })).not.toContain('write in Greek')
 })
 
-
-test('σημάδια: ✓ ✗ ↗ ○ μετά από κάθε ισχυρισμό, ίδια σε κάθε γλώσσα', () => {
+test('marks: ✓ ✗ ↗ ○ after each claim, the same in every language', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
-  expect(p).toContain('✓ αν επιβεβαιώνεται· ✗ λάθος: <η σωστή τιμή>· ↗ από το διαδίκτυο· ○ δεν βρέθηκε')
-  expect(p).toContain('Τα σύμβολα ✓ ✗ ↗ ○ γράφονται ακριβώς έτσι σε κάθε γλώσσα')
+  expect(p).toContain('✓ if confirmed; ✗ wrong: <the correct value>; ↗ from the web; ○ not found')
+  expect(p).toContain('The symbols ✓ ✗ ↗ ○ are written exactly like this in every language')
 })
 
-test('πηγές: όχι μέσα στο κείμενο· τελευταία ενότητα ## Πηγές', () => {
+test('sources: not inside the text; the last section is ## Sources', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'answer', question: 'γιατί;' })
-  expect(p).toContain('Μέσα στο κείμενο μη γράφεις αρχεία, γραμμές, εντολές ή σελίδες')
-  expect(p).toContain('Τελευταία ενότητα η ## Πηγές')
+  expect(p).toContain('Inside the text do not write files, lines, commands or pages')
+  expect(p).toContain('The last section is ## Sources')
 })
 
-test('αριθμοί μόνο όσοι αφορούν το σημείο', () => {
+test('only the numbers that concern the point', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
-  expect(p).not.toContain('με αριθμούς και παραδείγματα')
-  expect(p).toContain('Αριθμούς γράψε μόνο όσους αφορούν το σημείο')
+  expect(p).not.toContain('with numbers and examples')
+  expect(p).toContain('Write only the numbers that concern the point')
 })
 
-test('πρώτη ενότητα η Σύγκριση με το σημείο, σε εξήγηση και απάντηση', () => {
+test('the comparison section is still named in explanations and answers, not as a closing step', () => {
   for (const kind of ['explain', 'answer'] as const) {
     const p = verifiedPrompt({ ...BASE, kind, question: 'γιατί;' })
-    expect(p).toContain('Πρώτη ενότητα η ## Σύγκριση με το σημείο')
-    expect(p).not.toContain('Στο τέλος σύγκρινε')
+    expect(p).toContain('## Comparison with the point')
+    expect(p).not.toContain('At the end compare')
   }
 })
 
-test('χωρίς αλλαγή γραμμής μέσα σε παράγραφο· το πλάτος που δόθηκε', () => {
+test('no line breaks inside a paragraph; the width given', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
-  expect(p).toContain('μην αλλάζεις γραμμή μέσα σε παράγραφο ή σε στοιχείο λίστας')
-  expect(p).toContain('περίπου 52 χαρακτήρων')
-  expect(p).not.toContain('σύντομες γραμμές')
+  expect(p).toContain('do not break lines inside a paragraph or a list item')
+  expect(p).toContain('about 52 characters wide')
+  expect(p).not.toContain('short lines')
 })
 
-test('τα σύμβολα μόνο ως σημάδι· κάθε εύρημα μία φορά· στις Πηγές χωρίς σύμβολα', () => {
+test('symbols only as marks; each finding marked once; no symbols in Sources', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
-  expect(p).toContain('όταν μιλάς για τα ίδια τα σημάδια, γράψε τις λέξεις')
-  expect(p).toContain('Κάθε εύρημα παίρνει σημάδι μία φορά')
-  expect(p).toContain('τι ελέγχθηκε και πού φαίνεται, χωρίς σύμβολα')
+  expect(p).toContain('when you talk about the marks themselves, write the words')
+  expect(p).toContain('Each finding gets a mark once')
+  expect(p).toContain('what was checked and where it shows, without symbols')
 })
 
-test('πηγές: παράδειγμα σωστού και λάθους· και στο system prompt· τα παλιά μηνύματα δεν αντιγράφονται', () => {
+test('sources: an example of right and wrong; also in the system prompt; old messages are not copied', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'answer', question: 'γιατί;' })
-  expect(p).toContain('Έτσι: «Το κλικ ανοίγει το πάνελ. ✓» — όχι: «Το κλικ ανοίγει το πάνελ. ✓ (panel.tsx, γρ. 740)»')
-  expect(p).toContain('μην αντιγράψεις αυτή τη μορφή')
-  expect(VERIFIER_PROMPT).toContain('Αρχεία και γραμμές γράφονται μόνο στην ενότητα «Πηγές»')
+  expect(p).toContain('Like this: «The click opens the panel. ✓» — not: «The click opens the panel. ✓ (panel.tsx, line 740)»')
+  expect(p).toContain('do not copy that format')
+  expect(VERIFIER_PROMPT).toContain('Files and lines are written only in the «Sources» section')
 })
 
-test('η οδηγία δεν χρησιμοποιεί η ίδια τα σύμβολα ως λέξεις', () => {
+test('the instructions do not use the symbols themselves as words', () => {
   const p = verifiedPrompt({ ...BASE, kind: 'explain' })
-  expect(p).not.toContain('μετρά τα ✗ και τα ○')
-  expect(p).toContain('Το πάνελ μετρά πόσα «λάθος» και «δεν βρέθηκε» έχει η απάντηση.')
+  expect(p).not.toContain('counts the ✗ and the ○')
+  expect(p).toContain('The panel counts how many «wrong» and «not found» the answer has.')
 })
 
-test('οδηγίες outline: σύντομα σημεία, και «αφαιρέθηκε» μόνο αν έφυγε κάτι', () => {
+test('outline instructions: short points, and «removed» only if something was dropped', () => {
   const lang = { name: '', ui: 'el' } as Lang
-  expect(outlinePrompt(lang, null)).toContain('Κάθε σημείο και κάθε παράγραφος έως 3 σύντομες προτάσεις· ό,τι περισσεύει γίνεται υποσημείο.')
+  expect(outlinePrompt(lang, null)).toContain('Each point and each paragraph has up to 3 short sentences; anything more becomes a sub-point.')
   const prev = parseOutline('<!--dd:outline folder=f v=1-->\n**τ**\n\n1. α <!--dd:a-->')
   expect(prev).not.toBeNull()
-  expect(outlinePrompt(lang, prev)).toContain('μόνο αν έφυγε κάτι')
+  expect(outlinePrompt(lang, prev)).toContain('only if something was dropped')
+})
+
+test('explanation: a plain "## What it means" with an example comes first, the comparison after it', () => {
+  const p = verifiedPrompt({ ...BASE, kind: 'explain' })
+  expect(p).toContain('The first section is ## What it means')
+  expect(p).toContain("one concrete example from the project's files")
+  expect(p.indexOf('## What it means')).toBeLessThan(p.indexOf('## Comparison with the point'))
+})
+
+test('answer: the answer comes first; the comparison only when asked or new; the agreement line always', () => {
+  const p = verifiedPrompt({ ...BASE, kind: 'answer', question: 'τι σημαίνει αυτό;' })
+  expect(p).toContain('First the sections that answer the question')
+  expect(p).toContain('only when the question asks whether the point is right')
+  expect(p).not.toContain('The first section is ## Comparison with the point')
+  expect(p).toContain('even without a comparison')
+  expect(p).toContain('AGREEMENT: yes')
+})
+
+test('the prompts are in English', () => {
+  const prev = parseOutline('<!--dd:outline folder=f v=1-->\n**t**\n\n1. a <!--dd:a-->')
+  const plain = { ...BASE, outline: prev!, t: { ...T, label: 'p', crumb: 'p' }, pointText: 'p' }
+  for (const p of [
+    verifiedPrompt({ ...plain, kind: 'explain' }),
+    verifiedPrompt({ ...plain, kind: 'answer', question: 'q' }),
+    outlinePrompt(EL, prev, 'f'),
+    conclusionPrompt(prev!, { ...plain.t, turns: [{ who: 'user', text: 'q' }] }, EL),
+    VERIFIER_PROMPT,
+  ]) {
+    expect(/[Α-Ωα-ωάέήίόύώ]/.test(p)).toBe(false)
+  }
 })

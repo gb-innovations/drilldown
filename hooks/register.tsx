@@ -1,4 +1,4 @@
-// drilldown: outline της συζήτησης με σταθερά ονόματα σημείων, και φάκελος με ό,τι συζητήθηκε.
+// drilldown: an outline of the conversation with stable point names, and a folder with everything discussed.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
@@ -14,7 +14,7 @@ import { createLiveMemory, liveStream } from './live'
 import { OUTLINE_LABEL } from './marks'
 import { appendVersion, copyFolder, dateTime, latestVersion, mergeThreads, projectDir, readThreads } from './storage'
 
-// Οι ίδιες τιμές δηλώνονται και στο outline-view.tsx: το engine θέλει κάθε αρχείο να δηλώνει όσες διαβάζει.
+// The same values are also declared in outline-view.tsx: the engine wants each file to declare the ones it reads.
 const outlineState = atom({ plugin: 'drilldown', key: 'outline' } as const, null as Outline | null, { shape: 'outline-1' })
 const threadsState = atom({ plugin: 'drilldown', key: 'threads' } as const, {} as Record<string, PointThread>, {
   shape: 'threads-1',
@@ -25,13 +25,13 @@ const openState = atom({ plugin: 'drilldown', key: 'open' } as const, null as st
 const textOf = (b: { type: string; text?: unknown }): string | null =>
   b.type === 'text' && typeof b.text === 'string' ? b.text : null
 
-/** Τα outline που ξανάβαλε το hook του /compact: περνούν από το session.append χωρίς να γίνουν νέα έκδοση. */
+/** The outlines that the /compact hook put back: they pass through session.append without becoming a new version. */
 const reAdded = new Set<string>()
 
-/** Τα outline που η οθόνη έδειξε χωρίς σημάδια όσο γράφονταν, με το αρχικό τους κείμενο (§7.14). */
+/** The outlines the screen showed without markers while they were being written, with their original text (§7.14). */
 const live = createLiveMemory()
 
-/** Βάζει πίσω τα σημάδια σε κείμενο που η οθόνη έδειξε χωρίς αυτά. */
+/** Puts the markers back into text that the screen showed without them. */
 const withMarks = <M extends { content: readonly { type: string; text?: unknown }[] }>(message: M): M => {
   let changed = false
   const content = message.content.map(b => {
@@ -47,10 +47,10 @@ const withMarks = <M extends { content: readonly { type: string; text?: unknown 
   return changed ? { ...message, content } : message
 }
 
-/** Τι δόθηκε στο AI στο τελευταίο /outline· χωρίς αυτό, μια νέα έκδοση δεν αλλάζει `seen` ούτε ⚠. */
+/** What was given to the AI in the last /outline; without it, a new version changes neither `seen` nor ⚠. */
 let prompted: Prompted | null = null
 
-/** Φορτώνει από το ιστορικό και τον δίσκο το τρέχον outline, τα σημεία του και τι στάλθηκε. */
+/** Loads the current outline, its points, and what was sent, from the history and the disk. */
 async function loadState($: EngineInterface): Promise<void> {
   const messages = await $.session.messages()
   const outline = lastOutline(messages)
@@ -61,9 +61,9 @@ async function loadState($: EngineInterface): Promise<void> {
 }
 
 /**
- * Ξαναϋπολογίζει το ✓. Ό,τι βρίσκεται στο ιστορικό σημειώνεται `sent` στο αρχείο του σημείου.
- * Μετά από σύνοψη το ιστορικό δεν έχει πια το μήνυμα, οπότε μετρά το αρχείο· χωρίς σύνοψη,
- * ένα `sent` που λείπει από το ιστορικό σημαίνει rewind και σβήνεται.
+ * Recomputes the ✓. Whatever is in the history is marked `sent` in the point's file.
+ * After a summary the history no longer has the message, so the file counts; without a summary,
+ * a `sent` that is missing from the history means a rewind, and it is removed.
  */
 async function refreshSent($: EngineInterface): Promise<void> {
   const messages = await $.session.messages()
@@ -88,9 +88,9 @@ async function refreshSent($: EngineInterface): Promise<void> {
 }
 
 /**
- * Διαλέγει φάκελο και έκδοση για ένα νέο outline, γράφει την έκδοση στον δίσκο,
- * και επιστρέφει το κείμενο με την κεφαλή του mod. Κανόνας fork: όταν άλλο session
- * έχει γράψει νεότερη έκδοση στον ίδιο φάκελο, συνεχίζει σε αντίγραφο `-2`.
+ * Picks a folder and a version for a new outline, writes the version to disk,
+ * and returns the text with the mod's header. Fork rule: when another session
+ * has written a newer version in the same folder, it continues in a `-2` copy.
  */
 async function storeOutline($: EngineInterface, text: string): Promise<{ text: string; outline: Outline } | null> {
   const parsed = parseOutline(text)
@@ -101,8 +101,8 @@ async function storeOutline($: EngineInterface, text: string): Promise<{ text: s
     return null
   }
   const dir = await projectDir($)
-  // Ένα outline που έχει ήδη κεφαλή και το κείμενό του είναι ήδη γραμμένο στο outline.md
-  // (π.χ. ξαναμπαίνει μετά το /compact) δεν είναι νέα έκδοση.
+  // An outline that already has a header and whose text is already written in outline.md
+  // (e.g. it comes back after /compact) is not a new version.
   const record = parsed.folder === null ? null : `${dir}/${parsed.folder}/outline.md`
   if (record !== null && (await $.fs.exists(record)) && (await $.fs.read(record)).includes(parsed.raw.trimEnd())) {
     return null
@@ -119,8 +119,8 @@ async function storeOutline($: EngineInterface, text: string): Promise<{ text: s
     folder = fork
     version = latest.version + 1
   }
-  // Τα νέα σημεία που δεν σημείωσε το AI γράφονται `new` στο ίδιο το κείμενο, για να μείνει το «νέο»
-  // και μετά από επανεκκίνηση.
+  // New points that the AI did not mark are written `new` in the text itself, so that the "new" stays
+  // after a restart too.
   const unmarked = markNew(parsed, prev).points.filter(p => p.change === 'new' && parsed.points.find(q => q.id === p.id)?.change === undefined)
   const withHeader = unmarked.reduce((t, p) => t.replace(`<!--dd:${p.id}-->`, `<!--dd:${p.id} new-->`), setHeader(text, folder, version))
   const outline = parseOutline(withHeader)
@@ -133,7 +133,7 @@ async function storeOutline($: EngineInterface, text: string): Promise<{ text: s
   return { text: withHeader, outline: marked }
 }
 
-/** Για το μήνυμα που ζωγραφίζεται: το outline της κατάστασης όταν είναι η ίδια έκδοση (έχει και τα «νέο» που βρήκε το mod). */
+/** For the message being drawn: the outline from the state when it is the same version (it also has the "new" marks the mod found). */
 async function shownOutline($: EngineInterface, text: string): Promise<Outline | null> {
   const parsed = parseOutline(text)
   const current = await read($, outlineState)
@@ -143,13 +143,13 @@ async function shownOutline($: EngineInterface, text: string): Promise<Outline |
 
 const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
-/** Το OUTLINE πάνω από το outline όπου ζωγραφίζει το engine (χωρίς πλήρη οθόνη: τα σημεία δεν πατιούνται, το markdown δεν έχει φόντο). */
+/** The OUTLINE above the outline where the engine draws it (without full screen: the points cannot be clicked, the markdown has no background). */
 const staticHeader = async ($: EngineInterface): Promise<string> =>
   `**${OUTLINE_LABEL}** ${TEXT[(await read($, langState)).ui].outlineHeaderStatic}\n\n`
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    // η γλώσσα πρώτα: η περιγραφή της /drill και ό,τι ζωγραφίζεται μετά τη χρησιμοποιούν
+    // the language first: the /drill description and whatever is drawn afterwards use it
     await refreshLang($)
     await $.command.register({ name: 'drill', description: TEXT[(await read($, langState)).ui].drillDescription, argumentHint: '[3.2]' })
     await setupPanelAgent($)
@@ -158,7 +158,7 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Αλλαγή της γλώσσας από το /config: τα σταθερά κείμενα αλλάζουν στην επόμενη ζωγραφική, το AI από το επόμενο αίτημα.
+  // Language change from /config: the fixed texts change at the next draw, the AI from the next request.
   on('config.set', async ($, e, next) => {
     const r = await next(e)
     if (e.key === 'language') {
@@ -168,7 +168,7 @@ export const register: Register = on => {
     return r
   })
 
-  // Το όνομα όπως το κατέγραψε η δοκιμή του Task 1 (`<plugin>:<εντολή>`), γραμμένο εδώ για να το διαβάζει το validate.
+  // The name as the Task 1 test recorded it (`<plugin>:<command>`), written here so that validate can read it.
   on('skill.prompt', { skill: 'drilldown:outline' }, async $ => {
     const prev = lastOutline(await $.session.messages())
     prompted = null
@@ -180,14 +180,14 @@ export const register: Register = on => {
         return { text: outlinePrompt(await read($, langState), prev, found.text) }
       }
     } catch {
-      // χωρίς τα ευρήματα, το outline γράφεται όπως πριν
+      // without the findings, the outline is written as before
       prompted = null
     }
 
     return { text: outlinePrompt(await read($, langState), prev) }
   }).catch(($, e, next) => next(e))
 
-  // Όσο γράφεται ένα outline στο κύριο chat, η οθόνη το δείχνει χωρίς τα σημάδια· το αρχικό μένει στο `live`.
+  // While an outline is being written in the main chat, the screen shows it without the markers; the original stays in `live`.
   on('turn.step', async function* ($, e, next) {
     if (e.agentId !== undefined) {
       return yield* next(e)
@@ -199,7 +199,7 @@ export const register: Register = on => {
   })
 
   on('session.append', { door: 'response' }, async ($, given, next) => {
-    // Μόνο απαντήσεις της κύριας συζήτησης· ένας subagent που παραθέτει ένα outline δεν το αλλάζει.
+    // Only replies of the main conversation; a subagent that quotes an outline does not change it.
     if (given.agentId !== undefined) {
       return next(given)
     }
@@ -216,7 +216,7 @@ export const register: Register = on => {
     }
     const content = e.message.content.map((b, i) => (i === at ? { ...b, text: done.text } : b))
     const kept = await next({ ...e, message: { ...e.message, content } })
-    // μετά το next: ένα λάθος εδώ δεν πρέπει να ξανακαλέσει το next από το .catch
+    // after next: an error here must not call next again from .catch
     try {
       const given = prompted
       prompted = null
@@ -227,7 +227,7 @@ export const register: Register = on => {
       await update($, outlineState, () => done.outline)
       await update($, threadsState, all => mergeThreads(threads, all))
     } catch {
-      // το outline γράφτηκε· τα σημάδια ξαναδιαβάζονται στο επόμενο άνοιγμα
+      // the outline was written; the marks are read again at the next opening
     }
 
     return kept
@@ -247,8 +247,8 @@ export const register: Register = on => {
     return done
   })
 
-  // Η σύνοψη του /compact σβήνει το outline όταν μετά από αυτό έγινε κι άλλη δουλειά (Task 1, 4δ):
-  // το ξαναβάζουμε στο τέλος. Μετρά μόνο μήνυμα assistant· η σύνοψη αντιγράφει την κεφαλή (4ε).
+  // The /compact summary removes the outline when more work was done after it (Task 1, 4d):
+  // we put it back, right after the summary (see below). Only an assistant message counts; the summary copies the header (4e).
   on('session.compact', async ($, e, next) => {
     const done = await next(e)
     const outline = e.agentId === undefined ? lastOutline(e.messages) : null
@@ -260,8 +260,8 @@ export const register: Register = on => {
       return done
     }
 
-    // Μπαίνει αμέσως μετά τη σύνοψη, όχι στο τέλος: η συζήτηση πρέπει να τελειώνει όπως την άφησε
-    // η σύνοψη (μια αυτόματη σύνοψη στη μέση ενός γύρου δεν πρέπει να αφήνει τελευταίο μήνυμα assistant).
+    // It goes right after the summary, not at the end: the conversation must end as the summary
+    // left it (an automatic summary in the middle of a turn must not leave an assistant message last).
     reAdded.add(outline.raw.trimEnd())
     const [first, ...rest] = done.messages
     const back = { role: 'assistant' as const, text: outline.raw, toolUses: [] }
@@ -269,14 +269,14 @@ export const register: Register = on => {
     return { ...done, messages: first === undefined ? [back] : [first, back, ...rest] }
   }).catch(($, e, next) => next(e))
 
-  // /outline: χωρίς κάτι νέο από το τελευταίο outline, ξανατύπωμα χωρίς AI· αλλιώς τρέχει το skill.
+  // /outline: with nothing new since the last outline, reprint without AI; otherwise the skill runs.
   on('command.run', { command: 'drilldown:outline' }, async ($, e, next) => {
     const messages = await $.session.messages()
     const outline = lastOutline(messages)
     if (outline === null || hasNewSince(messages)) {
       return next(e)
     }
-    // και ό,τι νέο βρέθηκε στο πάνελ θέλει νέα έκδοση
+    // anything new found in the panel also needs a new version
     if (outline.folder !== null && hasFreshFindings(await readThreads($, outline.folder))) {
       return next(e)
     }
@@ -301,8 +301,8 @@ export const register: Register = on => {
     return renderOutline($, e, outline, id => openPoint($, id), e.props.isFirstOfReply ? '⏺ ' : '  ')
   })
 
-  // Το ξανατύπωμα του /outline. Το Claude Code βάζει μπροστά το όνομα του plugin («drilldown: »),
-  // οπότε εδώ, στη γραμμή της δικής μας εντολής, το outline ξεκινά από την κεφαλή όπου κι αν είναι.
+  // The /outline reprint. Claude Code puts the plugin name in front ("drilldown: "),
+  // so here, in the row of our own command, the outline starts from the header wherever it is.
   on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
     const text = e.props.text
     const at = e.props.command.endsWith('outline') ? text.indexOf('<!--dd:outline') : -1
@@ -311,7 +311,7 @@ export const register: Register = on => {
       return next(e)
     }
     if (e.viewport?.isFullscreen === false) {
-      // το OUTLINE στη θέση του «drilldown: » που βάζει μπροστά το Claude Code
+      // the OUTLINE in place of the "drilldown: " that Claude Code puts in front
       return next({ ...e, props: { ...e.props, text: `${await staticHeader($)}${stripMarkers(text.slice(at))}` } })
     }
 
@@ -320,23 +320,23 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: 'drilldown' }, async ($, e) => renderPanel($, e))
 
-  // Χωρίς γραμμή του δικού μας agent κάτω από το πεδίο, ώστε το chat να μην αλλάζει ύψος όσο ελέγχει το πάνελ.
+  // No row for our own agent below the input field, so that the chat does not change height while the panel checks.
   on('ui.render', { component: 'AgentRow' }, async ($, e, next) => next({ ...e, props: withOwnRowHidden(e.props) }))
 
-  // Το πάνελ έκλεισε (με το Χ, με «Κλείσε» ή στο ξεφόρτωμα): το σημείο δεν είναι πια ανοιχτό.
+  // The panel closed (with the X, with "Close", or on unload): the point is no longer open.
   on('ui.close', async ($, e, next) => {
     const closed = await next(e)
     if (e.id === 'drilldown') {
-      // το πάνελ έχει ήδη κλείσει· ένα λάθος εδώ αφήνει μόνο το φόντο στη θέση του
+      // the panel has already closed; an error here only leaves the background in place
       await update($, openState, () => null).catch(() => undefined)
     }
 
     return closed
-  }).catch(() => undefined) // το κλείσιμο έγινε ήδη στο next(e): ένα λάθος δεν το ξανατρέχει
+  }).catch(() => undefined) // the close already happened in next(e): an error does not run it again
 
   on('command.run', { command: 'drill' }, async ($, e) => ({ text: await drillCommand($, e.args), isTextDisplayOnly: true }))
 
-  // Η αναφορά του ψαξίματος πηγαίνει στο αρχείο του σημείου, όχι στο κύριο chat.
+  // The search report goes to the point's file, not to the main chat.
   on('agent.report', async ($, e, next) => {
     if (await takeReport($, e.agentId, e.text, e.status)) {
       return { consumed: 'drilldown' }
@@ -345,18 +345,18 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // Ο agent του πάνελ δεν προσφέρεται στο κύριο μοντέλο: τον ξεκινά μόνο το πάνελ.
+  // The panel's agent is not offered to the main model: only the panel starts it.
   on('agent.offer', { agent: 'drilldown:verifier' }, () => ({ isOffered: false })).catch(() => ({ isOffered: false }))
 
-  // Φύλαξη των agents του πάνελ: μόνο ανάγνωση και υπολογισμοί. Σε αποτυχία αρνείται για όσους ξέρουμε.
+  // Guard for the panel's agents: only reading and computing. On failure it denies for the agents we know.
   on('tool.check', ($, e, next) => guardTool($, e, () => next(e))).catch(($, e, next) =>
     (e.agentId !== undefined && isRemembered(e.agentId)) || e.tool === 'mcp__drilldown__compute' ? { decision: 'deny' as const, reason: GUARD_REASON } : next(e),
   )
 
-  // Το εργαλείο υπολογισμών: μόνο ο agent του πάνελ το βλέπει, και τρέχει κάθε εντολή μέσα στο κλουβί.
+  // The compute tool: only the panel's agent sees it, and it runs every command inside the sandbox.
   on('tool.offer', { tool: 'mcp__drilldown__compute' }, ($, e) => ({ isOffered: e.subagentType === 'drilldown:verifier' })).catch(() => ({ isOffered: false }))
   on('tool.run', { tool: 'mcp__drilldown__compute' }, ($, e) => runCompute($, e as { agentId?: string; command?: unknown })).catch(() => ({
-    deny: 'Το εργαλείο υπολογισμών απέτυχε.',
+    deny: 'The compute tool failed.',
   }))
 
 }

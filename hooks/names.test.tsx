@@ -14,7 +14,7 @@ test('folderName', async () => {
   expect(await folderName('2026-11-29', 'Ανάλυση συγγραφέα', async () => false)).toBe('2026-11-29-analysi-syggrafea')
 })
 
-test('φάκελος που υπάρχει παίρνει -2', async () => {
+test('a folder that exists gets -2', async () => {
   const taken = async (n: string) => n === '2026-11-29-analysi-syggrafea'
 
   expect(await folderName('2026-11-29', 'Ανάλυση συγγραφέα', taken)).toBe('2026-11-29-analysi-syggrafea-2')

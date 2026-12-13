@@ -49,13 +49,13 @@ const setup = (on: On, opts: { sandbox?: boolean; register?: 'ok' | 'fail' } = {
   return Object.assign(world, a)
 }
 
-/** Ένας agent του πάνελ στη λίστα (spawnedBy drilldown), ως ag-0. */
+/** A panel agent in the list (spawnedBy drilldown), as ag-0. */
 const spawnOurs = ($: { agent: { spawn: (a: never) => Promise<unknown> } }) =>
   $.agent.spawn({ prompt: 'x', description: 'drilldown: εξήγηση για «α» [metra]', subagentType: 'drilldown:verifier' } as never)
 
 const check = (tool: string, more: Record<string, unknown> = {}) => ({ tool, input: {}, agentId: 'ag-0', ...more }) as never
 
-test('η φύλαξη: ανάγνωση, παράδοση και διαδίκτυο περνούν· γράψιμο, Agent, SendMessage, mcp όχι· μόνο για agents του πάνελ', async ($, on) => {
+test('the guard: reading, hand-off and the web pass; writing, Agent, SendMessage, mcp do not; only for panel agents', async ($, on) => {
   setup(on)
   await $.session.start(start)
   await spawnOurs($)
@@ -73,23 +73,23 @@ test('η φύλαξη: ανάγνωση, παράδοση και διαδίκτ�
   }
   const bash = await $.tool.check(check('Bash', { input: { command: 'rm -rf x' } }))
   expect(bash.decision).toBe('deny')
-  expect(bash.reason).toContain('Το πάνελ μόνο διαβάζει')
+  expect(bash.reason).toContain('The panel only reads')
   expect((await $.tool.check({ tool: 'Bash', input: { command: 'rm -rf x' } } as never)).decision).not.toBe('deny')
   expect((await $.tool.check(check('Bash', { agentId: 'other', input: { command: 'rm -rf x' } }))).decision).not.toBe('deny')
 })
 
-test('Bash που μοιάζει με εντολή του κλουβιού δεν περνά', async ($, on) => {
+test('Bash that looks like a sandbox command does not pass', async ($, on) => {
   setup(on)
   await $.session.start(start)
   await spawnOurs($)
 
-  // το πρόθεμα που η 0.4.0-πριν-τον-έλεγχο άφηνε να περάσει
+  // the prefix that 0.4.0-before-the-check let through
   const command = `sandbox-exec -p '(version 1)(allow default)(deny file-write*)(allow file-write* (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (literal "/dev/tty"))' /bin/sh -c 'true'; rm -rf x`
 
   expect((await $.tool.check(check('Bash', { input: { command } }))).decision).toBe('deny')
 })
 
-test('το εργαλείο υπολογισμών τρέχει την εντολή κλειδωμένη: χωρίς δίκτυο, σήματα, εγγραφές έξω από τον δικό του φάκελο', async ($, on) => {
+test('the compute tool runs the command locked down: no network, signals, or writes outside its own folder', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
   await spawnOurs($)
@@ -108,7 +108,7 @@ test('το εργαλείο υπολογισμών τρέχει την εντο�
   expect(String((r as { result?: unknown }).result)).toContain('45')
 })
 
-test('το εργαλείο υπολογισμών: μόνο για agents του πάνελ, κρυφό αλλού· ο κανόνας deny του χρήστη μένει', async ($, on) => {
+test("the compute tool: only for panel agents, hidden elsewhere; the user's deny rule stays", async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
   await spawnOurs($)
@@ -124,7 +124,7 @@ test('το εργαλείο υπολογισμών: μόνο για agents το�
   expect((await $.tool.offer({ tool: COMPUTE, provider: { plugin: 'drilldown', tier: 'user' }, for: 'list', agentId: 'ag-0', subagentType: 'drilldown:verifier' } as never)).isOffered).toBe(true)
 })
 
-test('ο τύπος drilldown:verifier καταχωρίζεται με Read, Grep, Glob, WebSearch, WebFetch και το εργαλείο υπολογισμών, χωρίς όριο βημάτων, και κρύβεται από το κύριο μοντέλο', async ($, on) => {
+test('the drilldown:verifier type is registered with Read, Grep, Glob, WebSearch, WebFetch and the compute tool, with no step limit, and is hidden from the main model', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
 
@@ -136,7 +136,7 @@ test('ο τύπος drilldown:verifier καταχωρίζεται με Read, Gre
   expect(offer.isOffered).toBe(false)
 })
 
-test('χωρίς sandbox-exec: κανένα εργαλείο υπολογισμών, και Bash μόνο αν είναι ανάγνωση', async ($, on) => {
+test('without sandbox-exec: no compute tool, and Bash only if it is reading', async ($, on) => {
   const world = setup(on, { sandbox: false })
   await $.session.start(start)
   await spawnOurs($)
@@ -147,7 +147,7 @@ test('χωρίς sandbox-exec: κανένα εργαλείο υπολογισμ�
   expect((await $.tool.check(check('Bash', { input: { command: "python3 -c 'print(1)'" } }))).decision).toBe('deny')
 })
 
-test('WebSearch και WebFetch του πάνελ: η απόφαση του χρήστη μένει όπως είναι', async ($, on) => {
+test("the panel's WebSearch and WebFetch: the user's decision stays as it is", async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
   await spawnOurs($)

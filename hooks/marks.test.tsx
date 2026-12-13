@@ -11,7 +11,7 @@ test('markText', () => {
   expect(markText({ count: 0, isSent: false })).toBe('')
 })
 
-test('marksFor: ⚑ μόνο όπου έγραψε ο χρήστης και δεν έκλεισε', () => {
+test('marksFor: ⚑ only where the user wrote and did not close', () => {
   const t: PointThread = {
     id: 'a',
     path: '1',
@@ -31,12 +31,12 @@ test('marksFor: ⚑ μόνο όπου έγραψε ο χρήστης και δε
   expect(marksFor(undefined, false)).toEqual({ count: 0, isSent: false })
 })
 
-test('markText με ⚠', () => {
+test('markText with ⚠', () => {
   expect(markText({ count: 2, isSent: false, conflict: true })).toBe('⚠  ◆2')
   expect(markText({ count: 2, isSent: true, conflict: true })).toBe('⚠  ◆2 ✓')
 })
 
-test('markPieces: το ◆N χωριστά, για να πάρει το δικό του χρώμα (κίτρινο)', () => {
+test('markPieces: the ◆N apart, so it gets its own color (yellow)', () => {
   expect(COUNT_COLOR).toBe('warning')
   expect(markPieces('⚠  ◆2 ✓')).toEqual([
     { text: '⚠  ', isCount: false },

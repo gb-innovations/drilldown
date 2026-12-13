@@ -4,7 +4,7 @@ import { reflow, splitMarkdown, tableWidth } from './fit'
 
 const TABLE = ['| Run | Συγγραφέας | Φάση |', '|---|---|---|', '| 985 | 37,9′ | 71,0′ |', '| 989 | **43,5′** | 79,2′ |'].join('\n')
 
-test('splitMarkdown χωρίζει κείμενο, πίνακα και κώδικα', () => {
+test('splitMarkdown splits text, table and code', () => {
   const parts = splitMarkdown(`Πριν.\n\n${TABLE}\n\nΜετά.\n\`\`\`\n┌──┐\n└──┘\n\`\`\`\nΤέλος.`)
 
   expect(parts.map(p => p.kind)).toEqual(['md', 'table', 'md', 'code', 'md'])
@@ -20,44 +20,44 @@ test('splitMarkdown χωρίζει κείμενο, πίνακα και κώδι�
   expect(code?.kind === 'code' ? code.lines : null).toEqual(['┌──┐', '└──┘'])
 })
 
-test('tableWidth μετρά το πλάτος όπως ζωγραφίζεται', () => {
+test('tableWidth measures the width as drawn', () => {
   const table = splitMarkdown(TABLE)[0]
 
-  // στήλες 3, 10, 5 χαρακτήρες· κάθε στήλη +3 (περιθώρια και |), +1 για το πρώτο |
+  // columns of 3, 10, 5 characters; each column +3 (padding and |), +1 for the first |
   expect(table?.kind === 'table' ? tableWidth(table) : 0).toBe(1 + 6 + 13 + 8)
 })
 
-// μια γραμμή όσο μακριά όσο μια γραμμή που έσπασε το AI (≥40 χαρακτήρες)
+// a line as long as a line the AI broke (≥40 characters)
 const WRAPPED = 'Τα αρχεία επιβεβαιώνουν και τα δύο, και το κλικ ανοίγει'
 
-test('reflow: οι γραμμές μιας παραγράφου ενώνονται με ένα κενό', () => {
+test('reflow: the lines of a paragraph are joined with one space', () => {
   expect(reflow(`${WRAPPED}\nτο πάνελ. ✓`)).toBe(`${WRAPPED} το πάνελ. ✓`)
 })
 
-test('reflow: η συνέχεια ενός στοιχείου λίστας ενώνεται· τα στοιχεία και οι υπολίστες όχι', () => {
+test('reflow: the continuation of a list item is joined; the items and sublists are not', () => {
   expect(reflow(`- ${WRAPPED}\n  κάτι. ✓\n- Δεύτερο\n  - υπο\n* τρίτο\n1. ένα\n2) δύο`)).toBe(
     `- ${WRAPPED} κάτι. ✓\n- Δεύτερο\n  - υπο\n* τρίτο\n1. ένα\n2) δύο`,
   )
 })
 
-test('reflow: κενές γραμμές, τίτλοι, παραθέσεις, πίνακες και γραμμές με δύο κενά στο τέλος μένουν', () => {
+test('reflow: blank lines, headings, quotes, tables and lines with two spaces at the end stay', () => {
   expect(reflow(`${WRAPPED}\nβ\n\n# Τ\nγ\n> π\n> ρ\nδ  \nε\n| x |`)).toBe(`${WRAPPED} β\n\n# Τ\nγ\n> π\n> ρ\nδ  \nε\n| x |`)
 })
 
-test('reflow: ο κώδικας μένει όπως είναι', () => {
+test('reflow: code stays as it is', () => {
   expect(reflow(`${WRAPPED}\n\`\`\`\nβ\nγ\n\`\`\`\nδ`)).toBe(`${WRAPPED}\n\`\`\`\nβ\nγ\n\`\`\`\nδ`)
 })
 
-test('reflow: κοντές γραμμές μένουν χωριστές· δεν μοιάζουν με γραμμή που έσπασε', () => {
+test('reflow: short lines stay separate; they do not look like a broken line', () => {
   expect(reflow('Πριν: 60\nΜετά: 110')).toBe('Πριν: 60\nΜετά: 110')
 })
 
-test('reflow: διαχωριστικά και υπογραμμίσεις τίτλων δεν ενώνονται', () => {
+test('reflow: separators and heading underlines are not joined', () => {
   expect(reflow(`${WRAPPED}\n---\nβ`)).toBe(`${WRAPPED}\n---\nβ`)
   expect(reflow(`${WRAPPED}\n===`)).toBe(`${WRAPPED}\n===`)
   expect(reflow(`${WRAPPED}\n* * *`)).toBe(`${WRAPPED}\n* * *`)
 })
 
-test('reflow: μια ενωμένη γραμμή που τελειώνει σε δύο κενά κρατά την αλλαγή γραμμής', () => {
+test('reflow: a joined line that ends in two spaces keeps the line break', () => {
   expect(reflow(`${WRAPPED}\nσυνέχεια  \nεπόμενη`)).toBe(`${WRAPPED} συνέχεια  \nεπόμενη`)
 })

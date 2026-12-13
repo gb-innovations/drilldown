@@ -44,7 +44,7 @@ const USAGE = { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 0, c
 
 type World = { messages: SessionMessage[]; disk: Map<string, string>; forks: number; opened: number; selected: { text: string } | undefined; spawns: Spawned[]; described?: string }
 
-/** Χωρίς γραμμή `language` στο `config.list`. */
+/** No `language` line in `config.list`. */
 const NO_LANGUAGE = (): string => ''
 
 const setup = (on: On, threads: PointThread[] = [], lang: () => string = () => 'Greek'): World => {
@@ -93,7 +93,7 @@ const pane = {
   props: { title: 'Λεπτομέρειες', isFocused: true, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
 } as const
 
-test('/drill με επιλογή ανοίγει πάνελ για την επιλογή', async ($, on) => {
+test('/drill with a selection opens a panel for the selection', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
 
@@ -110,7 +110,7 @@ test('/drill με επιλογή ανοίγει πάνελ για την επι�
   expect(t.turns).toEqual([])
 })
 
-test('/drill χωρίς outline το λέει', async ($, on) => {
+test('/drill without an outline says so', async ($, on) => {
   const world = setup(on)
   world.messages = [user('α')]
   await $.session.start(start)
@@ -119,7 +119,7 @@ test('/drill χωρίς outline το λέει', async ($, on) => {
   expect(world.opened).toBe(0)
 })
 
-test('/drill χωρίς επιλογή το λέει', async ($, on) => {
+test('/drill without a selection says so', async ($, on) => {
   const world = setup(on)
   world.selected = undefined
   await $.session.start(start)
@@ -128,7 +128,7 @@ test('/drill χωρίς επιλογή το λέει', async ($, on) => {
   expect(world.opened).toBe(0)
 })
 
-test('/drill 3.1 ανοίγει το σημείο', async ($, on) => {
+test('/drill 3.1 opens the point', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
 
@@ -139,7 +139,7 @@ test('/drill 3.1 ανοίγει το σημείο', async ($, on) => {
   expect((await $.command.run(drill('9'))).text).toBe('Δεν υπάρχει σημείο 9 στο τελευταίο outline.')
 })
 
-test('η γραμμή «Άλλες συζητήσεις» δείχνει τις επιλογές', async ($, on) => {
+test('the "Άλλες συζητήσεις" line shows the selections', async ($, on) => {
   setup(on, [SELECTION])
   await $.session.start(start)
 
@@ -149,7 +149,7 @@ test('η γραμμή «Άλλες συζητήσεις» δείχνει τις 
   expect((await ui.find({ type: 'Button', key: 'epilogi-7-12' }))?.text).toContain('«7–12′» ◆2')
 })
 
-test('η σύνοψη δείχνει παλιά σημεία με συζήτηση και τα ξανανοίγει', async ($, on) => {
+test('the summary shows old points with a conversation and reopens them', async ($, on) => {
   const world = setup(on, [OLD, SELECTION])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'summary' })
@@ -165,24 +165,24 @@ test('η σύνοψη δείχνει παλιά σημεία με συζήτησ
   expect(await panel.find({ type: 'Text', text: /Χρώματα της σκηνής/ })).toBeDefined()
 })
 
-test('γλώσσα English: η /drill έχει αγγλική περιγραφή', async ($, on) => {
+test('language English: /drill has an English description', async ($, on) => {
   const world = setup(on, [], () => 'English')
   await $.session.start(start)
 
   expect(world.described).toBe('drilldown: panel for the selected text, or for a point')
 })
 
-test('γλώσσα Greek: η /drill όπως πριν', async ($, on) => {
+test('language Greek: /drill as before', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
 
   expect(world.described).toBe('drilldown: πάνελ για το επιλεγμένο κείμενο, ή για ένα σημείο')
 })
 
-test('χωρίς ρύθμιση γλώσσας, ή αν δεν διαβάζεται: αγγλικά, χωρίς σφάλμα', async ($, on) => {
+test('no language setting, or it cannot be read: English, with no error', async ($, on) => {
   const world = setup(on, [], NO_LANGUAGE)
   on('config.list', () => {
-    throw new Error('δεν διαβάζεται')
+    throw new Error('cannot be read')
   })
   await $.session.start(start)
 
@@ -190,7 +190,7 @@ test('χωρίς ρύθμιση γλώσσας, ή αν δεν διαβάζετ�
   expect((await $.command.run(drill(''))).text).toBe('Details for the selected text.')
 })
 
-test('«Other conversations» στα αγγλικά', async ($, on) => {
+test('"Other conversations" in English', async ($, on) => {
   setup(on, [SELECTION], () => 'English')
   await $.session.start(start)
 
@@ -198,7 +198,7 @@ test('«Other conversations» στα αγγλικά', async ($, on) => {
 })
 
 
-test('η σύνοψη στο πάνελ ξεκινά μόνο με το κουτί « DRILLDOWN »', async ($, on) => {
+test('the summary in the panel starts only with the " DRILLDOWN " box', async ($, on) => {
   setup(on, [OLD, SELECTION])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'summary' })

@@ -1,7 +1,7 @@
-// Βοηθητικά μόνο για τα τεστ: δίσκος στη μνήμη και κοινά δεδομένα.
+// Helpers only for the tests: a disk in memory and shared data.
 import type { AgentInfo, AgentReportInput, On, SessionMessage } from 'claude-code'
 
-/** Απαντά `$.fs.read/write/exists/list` από έναν χάρτη διαδρομή → κείμενο. */
+/** Answers `$.fs.read/write/exists/list` from a map of path → text. */
 export const memoryFs = (on: On, files: Record<string, string> = {}): Map<string, string> => {
   const disk = new Map(Object.entries(files))
   on('fs.read', (_, e) => {
@@ -38,13 +38,13 @@ export const memoryFs = (on: On, files: Record<string, string> = {}): Map<string
 
 export const HOME = '/home/u'
 export const PROJECT = `${HOME}/.claude/drilldown/my-project`
-/** 29 Νοεμβρίου 2026, 12:00 ώρα Ελλάδας. */
+/** 29 November 2026, 12:00 Greek time. */
 export const NOW = Date.UTC(2026, 10, 29, 10, 0)
 
 export const assistant = (text: string): SessionMessage => ({ role: 'assistant', text, toolUses: [] })
 export const user = (text: string): SessionMessage => ({ role: 'user', text, toolUses: [] })
 
-/** Ένα outline όπως το γράφει το AI (γυμνή κεφαλή). */
+/** An outline as the AI writes it (bare header). */
 export const BARE = [
   '<!--dd:outline-->',
   '**Ανάλυση συγγραφέα**',
@@ -60,8 +60,8 @@ export const stored = (folder: string, version: number): string =>
 export type Spawned = { description: string; prompt: string; subagentType: unknown; isBackground: unknown }
 
 /**
- * Agents του πάνελ στα τεστ: κάθε spawn γίνεται `ag-<i>` στη λίστα (στο kit το spawn δεν δίνει agentId),
- * και το `reportOf` φτιάχνει την αναφορά του.
+ * The panel's agents in the tests: each spawn becomes `ag-<i>` in the list (in the kit, spawn gives no agentId),
+ * and `reportOf` makes its report.
  */
 export const agents = (on: On) => {
   const spawns: Spawned[] = []
@@ -87,7 +87,7 @@ export const agents = (on: On) => {
     text,
   }) as AgentReportInput
 
-  /** Ο agent τελειώνει χωρίς αναφορά (π.χ. έκλεισε το Claude Code). */
+  /** The agent ends without a report (e.g. Claude Code was closed). */
   const end = (i: number): void => {
     ended.add(i)
   }
@@ -95,12 +95,12 @@ export const agents = (on: On) => {
   return { spawns, reportOf, end }
 }
 
-/** Η καταχώριση του τύπου agent του πάνελ πετυχαίνει (χωρίς αυτήν, το πάνελ πέφτει σε general-purpose). */
+/** Registering the panel's agent type succeeds (without it, the panel falls back to general-purpose). */
 export const registered = (on: On): void => {
   on('agent.register', () => ({ value: { agent: 'drilldown:verifier' } }) as never)
 }
 
-/** Η ρύθμιση γλώσσας του `/config` όπως τη δίνει το `config.list`: μία γραμμή `language`. */
+/** The language setting of `/config` as `config.list` gives it: one `language` line. */
 export const language = (on: On, value: () => string): void => {
   on('config.list', () => ({
     value: [{ key: 'language', label: 'Language', kind: 'text' as const, value: value(), provider: { plugin: 'core', tier: 'core' } as never, isLocked: false }],

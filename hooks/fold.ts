@@ -1,12 +1,12 @@
-// Τα μηνύματα του πάνελ σε στοιχεία που ανοιγοκλείνουν: ποια μηνύματα πάνε μαζί, οι ενότητες ενός κειμένου, και η
-// πρώτη πρόταση που φαίνεται όταν ένα στοιχείο είναι κλειστό.
+// The panel's messages as items that open and close: which messages go together, the sections of a text, and the
+// first sentence that shows when an item is closed.
 import type { Turn } from '../types'
 import { isAgreementLine } from './agreement'
 
-/** Ένα στοιχείο του πάνελ: από το μήνυμα `first` ως το `last` (αριθμοί στο `turns`). */
+/** One item of the panel: from message `first` to `last` (indexes in `turns`). */
 export type Item = { first: number; last: number }
 
-/** Μια εξήγηση μόνη· μια ερώτηση μαζί με την απάντησή της· μια ερώτηση που περιμένει· παλιό ψάξιμο ή έλεγχος μόνο (και μετά από ερώτηση). */
+/** An explanation alone; a question together with its answer; a question that is waiting; an old search or check alone (also after a question). */
 export const itemsOf = (turns: readonly Turn[]): Item[] => {
   const items: Item[] = []
   for (let i = 0; i < turns.length; i += 1) {
@@ -24,10 +24,10 @@ export const itemsOf = (turns: readonly Turn[]): Item[] => {
 export type Sections = { intro: string; sections: { title: string; body: string }[]; agreement: string | null }
 
 const FENCE = /^\s*```/
-/** `## Τίτλος` ή `### Τίτλος`: ο τίτλος χωρίς τα #. */
+/** `## Title` or `### Title`: the title without the #. */
 const MARKED = /^#{2,3}\s+(.+?)\s*$/
 
-/** Τίτλος ενότητας: `## …`/`### …`, ή γραμμή όλη με κεφαλαία (τουλάχιστον 4 γράμματα), που δεν είναι πίνακας ή λίστα. */
+/** Section title: `## …`/`### …`, or a line all in capitals (at least 4 letters) that is not a table or a list. */
 const titleOf = (line: string): string | null => {
   const marked = MARKED.exec(line)
   if (marked !== null) {
@@ -44,10 +44,10 @@ const titleOf = (line: string): string | null => {
 
 const trimBlank = (lines: string[]): string => lines.join('\n').replace(/^\s*\n/, '').replace(/\n\s*$/, '').trim()
 
-/** Το κείμενο ως την πρώτη ενότητα, οι ενότητες, και η γραμμή ΣΥΜΦΩΝΙΑ χωριστά. Τίτλοι μέσα σε κώδικα δεν μετράνε. */
+/** The text up to the first section, the sections, and the AGREEMENT line separately. Titles inside code do not count. */
 export const sectionsOf = (text: string): Sections => {
   const lines = text.split('\n')
-  // όπως το agreementOf: σε μία από τις 3 τελευταίες μη κενές γραμμές, και με έντονα ή κουκκίδα
+  // as in agreementOf: in one of the last 3 non-empty lines, also with bold or a bullet
   let agreement: string | null = null
   let seen = 0
   for (let i = lines.length - 1; i >= 0 && seen < 3; i -= 1) {
@@ -80,7 +80,7 @@ export const sectionsOf = (text: string): Sections => {
   return { intro: trimBlank(intro), sections: sections.map(s => ({ title: s.title, body: trimBlank(s.lines) })), agreement }
 }
 
-/** Η ενότητα με τις πηγές («Πηγές», «Sources»): εκεί ο agent ξαναγράφει τα ίδια ευρήματα, οπότε δεν μετρά. */
+/** The section with the sources ("Πηγές", "Sources"): there the agent writes the same findings again, so it does not count. */
 export const isSourcesTitle = (title: string): boolean =>
   ['πηγες', 'sources'].includes(
     title
@@ -91,7 +91,7 @@ export const isSourcesTitle = (title: string): boolean =>
       .trim(),
   )
 
-/** Πόσα ✗ (λάθος) και ○ (δεν βρέθηκε) έχει ένα κείμενο, έξω από μπλοκ κώδικα. */
+/** How many ✗ (wrong) and ○ (not found) a text has, outside code blocks. */
 export const problemsOf = (text: string): { wrong: number; missing: number } => {
   let wrong = 0
   let missing = 0
@@ -117,17 +117,17 @@ const plain = (line: string): string =>
     .replace(/^(Σύνοψη|Summary):\s*/i, '')
     .trim()
 
-/** Κόβει με «…» στους `max` χαρακτήρες, χωρίς να σπάει emoji. */
+/** Cuts with "…" at `max` characters, without breaking emoji. */
 const cut = (text: string, max: number): string => {
   const chars = Array.from(text)
 
   return chars.length > max ? `${chars.slice(0, Math.max(0, max - 1)).join('')}…` : text
 }
 
-/** Συντομογραφία όπως «π.χ.», «κ.λπ.», «e.g.»: εκεί δεν τελειώνει η πρόταση. */
+/** An abbreviation such as "π.χ.", "κ.λπ.", "e.g.": the sentence does not end there. */
 const ABBREVIATION = /^(\p{L}{1,3}\.){2,}$/u
 
-/** Η πρώτη πρόταση του κειμένου (όχι τίτλος, αν υπάρχει άλλη γραμμή), χωρίς markdown και «Σύνοψη:», έως `max` χαρακτήρες. */
+/** The first sentence of the text (not a title, if there is another line), without markdown and "Σύνοψη:", up to `max` characters. */
 export const firstLine = (text: string, max: number): string => {
   const lines = text.split('\n').filter(l => plain(l) !== '')
   const line = lines.find(l => titleOf(l) === null && !FENCE.test(l)) ?? lines[0] ?? ''
@@ -145,6 +145,6 @@ export const firstLine = (text: string, max: number): string => {
   return cut(end === -1 ? clean : clean.slice(0, end + 1), max)
 }
 
-/** Η πρώτη γραμμή μιας ερώτησης ολόκληρη (όχι μόνο η πρώτη πρόταση), χωρίς markdown, έως `max` χαρακτήρες. */
+/** The whole first line of a question (not only the first sentence), without markdown, up to `max` characters. */
 export const questionLine = (text: string, max: number): string =>
   cut(text.split('\n').map(l => l.replace(/\*\*|`/g, '').trim()).find(l => l !== '') ?? '', max)

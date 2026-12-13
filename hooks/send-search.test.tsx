@@ -106,7 +106,7 @@ const pane = {
 
 const start = { cwd: '/', surface: 'terminal' as const, isInteractive: true }
 
-test('«Στείλε» γεμίζει το πεδίο, δεν στέλνει', async ($, on) => {
+test('"Send" fills the input field, does not send', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -122,7 +122,7 @@ test('«Στείλε» γεμίζει το πεδίο, δεν στέλνει', a
   expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag).toBe('none')
 })
 
-test('«Στείλε» για επιλογή έχει ετικέτα [επιλογή «…»]', async ($, on) => {
+test('"Send" for a selection has the tag [selection "…"]', async ($, on) => {
   const world = setup(on, [THREAD, SELECTION])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'epilogi-7-12' })
@@ -133,7 +133,7 @@ test('«Στείλε» για επιλογή έχει ετικέτα [επιλο
   expect(world.fills[0]?.text).toContain('/epilogi-7-12.md')
 })
 
-test('✓ όταν μήνυμα χρήστη έχει τη διαδρομή, χωρίς ✓ μετά από rewind', async ($, on) => {
+test('✓ when a user message has the path, no ✓ after rewind', async ($, on) => {
   const world = setup(on, [{ ...THREAD, flag: 'none' }])
   world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
   on('turn.complete', () => ({ text: '' }))
@@ -149,7 +149,7 @@ test('✓ όταν μήνυμα χρήστη έχει τη διαδρομή, χ�
   expect((await after.find({ type: 'Button', key: 'pou-vrisketai' }))?.text).not.toContain('✓')
 })
 
-test('αναφορά άλλου agent περνά όπως είναι', async ($, on) => {
+test("another agent's report passes as it is", async ($, on) => {
   setup(on)
   on('agent.list', () => ({ value: [] }))
   on('agent.report', (_, e) => ({ text: `engine: ${e.text}` }))
@@ -160,21 +160,21 @@ test('αναφορά άλλου agent περνά όπως είναι', async ($,
   expect(report).toEqual({ text: 'engine: αλλού' })
 })
 
-test('το ✓ μένει μετά από /compact και resume, φεύγει μόνο σε rewind', async ($, on) => {
+test('the ✓ stays after /compact and resume, goes away only on rewind', async ($, on) => {
   const world = setup(on, [{ ...THREAD, flag: 'none' }])
   world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
   on('turn.complete', () => ({ text: '' }))
   await $.session.start(start)
   expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).sent).toBe(true)
 
-  // μετά από /compact και resume: μόνο η σύνοψη και το outline που ξαναμπήκε
+  // after /compact and resume: only the summary and the outline that was put back
   world.messages = [user('This session is being continued from a previous conversation that ran out of context.'), assistant(RAW)]
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   const compacted = await $.ui.mount(outline)
   expect((await compacted.find({ type: 'Button', key: 'pou-vrisketai' }))?.text).toContain('✓')
   await compacted.unmount()
 
-  // rewind χωρίς σύνοψη: το μήνυμα που στάλθηκε δεν υπάρχει πια
+  // rewind without a summary: the message that was sent no longer exists
   world.messages = [user('α'), assistant(RAW)]
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer' })
   const rewound = await $.ui.mount(outline)
@@ -184,7 +184,7 @@ test('το ✓ μένει μετά από /compact και resume, φεύγει �
 
 const conflictOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).conflict
 
-test('απάντηση με ΣΥΜΦΩΝΙΑ: όχι βάζει ⚠ στο outline, γραμμή στο πάνελ και «Στείλε τη διόρθωση»', async ($, on) => {
+test('an answer whose agreement line says no puts ⚠ on the outline, a line in the panel and "Send the fix"', async ($, on) => {
   const world = setup(on)
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -202,7 +202,7 @@ test('απάντηση με ΣΥΜΦΩΝΙΑ: όχι βάζει ⚠ στο outli
   expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Στείλε τη διόρθωση στο κύριο chat')
 })
 
-test('«Εντάξει» σβήνει το ⚠', async ($, on) => {
+test('"OK" clears the ⚠', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -212,18 +212,18 @@ test('«Εντάξει» σβήνει το ⚠', async ($, on) => {
   expect(conflictOf(world)).toBeUndefined()
 })
 
-test('«Στείλε τη διόρθωση» ζητά από το AI τη διόρθωση', async ($, on) => {
+test('"Send the fix" asks the AI for the fix', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
 
   await (await $.ui.mount(pane)).press({ key: 'send' })
 
-  expect(world.forks.at(-1)).toContain('διαφωνούν με το σημείο. Γράψε σε 1–2 προτάσεις ποια διόρθωση χρειάζεται')
+  expect(world.forks.at(-1)).toContain('disagree with the point. Write in 1–2 sentences what correction is needed')
 })
 
 
-test('«Στείλε» χωρίς προηγούμενη κλήση στο μοντέλο (μετά από resume): το συμπέρασμα έρχεται από το μοντέλο της συνεδρίας', async ($, on) => {
+test('"Send" with no earlier call to the model (after resume): the conclusion comes from the session model', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   world.noFork = true
   await $.session.start(start)
@@ -233,6 +233,6 @@ test('«Στείλε» χωρίς προηγούμενη κλήση στο μο�
 
   expect(world.completes.length).toBe(1)
   expect(world.completes[0]?.model).toBe('claude-opus-5-5')
-  expect(world.completes[0]?.prompt).toContain('διαφωνούν με το σημείο. Γράψε σε 1–2 προτάσεις ποια διόρθωση χρειάζεται')
+  expect(world.completes[0]?.prompt).toContain('disagree with the point. Write in 1–2 sentences what correction is needed')
   expect(world.fills[0]?.text.startsWith('[3.1 «πού βρίσκεται…»] Θέλω πέντε επαναλήψεις.')).toBe(true)
 })

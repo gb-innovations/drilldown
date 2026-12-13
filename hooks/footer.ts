@@ -1,9 +1,9 @@
-// Το ύψος του κάτω μέρους του πάνελ (γραμμή χωρισμού, πεδίο, κουμπιά). Πρέπει να είναι ακριβές: το κάτω μέρος
-// ζωγραφίζεται αιωρούμενο στις τελευταίες γραμμές που φαίνονται, και αν είναι κοντύτερο οι γραμμές του συμπιέζονται.
+// The height of the bottom part of the panel (divider line, field, buttons). It must be exact: the bottom part
+// is drawn floating in the last visible lines, and if it is shorter, its lines get squeezed.
 
 /**
- * Πόσες γραμμές πιάνουν τα κουμπιά: το τερματικό τα γράφει «[ ετικέτα ]» με 2 κενά ανάμεσα και τα αναδιπλώνει όταν
- * δεν χωρούν. Το πρώτο κουμπί μιας γραμμής μένει εκεί ακόμη κι αν είναι πιο φαρδύ από το πάνελ.
+ * How many lines the buttons take: the terminal writes them as "[ label ]" with 2 spaces between them and wraps them
+ * when they do not fit. The first button of a line stays there even if it is wider than the panel.
  */
 export const buttonRows = (labels: readonly string[], width: number): number => {
   let rows = 1
@@ -22,10 +22,10 @@ export const buttonRows = (labels: readonly string[], width: number): number => 
   return rows
 }
 
-/** Γραμμή χωρισμού, πεδίο, και οι γραμμές των κουμπιών. */
+/** Divider line, field, and the lines of the buttons. */
 export const footerRows = (labels: readonly string[], width: number): number => 2 + buttonRows(labels, width)
 
-/** Πόσες γραμμές πιάνει ένα κείμενο σε πλάτος `width`, με αναδίπλωση στις λέξεις· λέξη πιο μακριά από τη γραμμή κόβεται. */
+/** How many lines a text takes at width `width`, wrapping at words; a word longer than the line is cut. */
 export const textRows = (text: string, width: number): number => {
   const w = Math.max(1, width)
   let rows = 1

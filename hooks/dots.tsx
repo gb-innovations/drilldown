@@ -1,5 +1,5 @@
-// «γράφει», «Ψάχνω στα δεδομένα» με τελείες που κινούνται. Το ρολόι τρέχει στο ίδιο το στοιχείο,
-// οπότε το πάνελ δεν ξαναζωγραφίζεται σε κάθε βήμα.
+// "writing", "Searching the data" with moving dots. The timer runs in the element itself,
+// so the panel is not redrawn at every step.
 import type { ClientSurface, RenderElement } from 'claude-code'
 
 export type DotsProps = { text: string }
@@ -16,6 +16,6 @@ export default function Dots(props: DotsProps, surface: ClientSurface<Local>): R
   }
   const n = surface.state?.n ?? 0
 
-  // σταθερό πλάτος: οι τελείες δεν σπρώχνουν ό,τι ακολουθεί
+  // fixed width: the dots do not push what follows
   return <Text dimColor>{`${props.text}${'.'.repeat(n)}${' '.repeat(3 - n)}`}</Text>
 }

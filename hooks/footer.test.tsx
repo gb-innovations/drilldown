@@ -4,18 +4,18 @@ import { buttonRows, footerRows, textRows } from './footer'
 
 const L = ['Στείλε στο κύριο chat', 'Εντάξει, δεν χρειάζεται αλλαγή', 'Κλείσε']
 
-test('buttonRows: «[ ετικέτα ]» με 2 κενά ανάμεσα, νέα γραμμή όταν δεν χωρά', () => {
+test('buttonRows: "[ label ]" with 2 spaces between, a new line when it does not fit', () => {
   expect(buttonRows(L, 80)).toBe(1)
   expect(buttonRows(L, 60)).toBe(2)
   expect(buttonRows(L, 45)).toBe(3)
   expect(footerRows(L, 60)).toBe(4)
 })
 
-test('buttonRows: κουμπί πιο φαρδύ από το πάνελ παίρνει δική του γραμμή', () => {
+test('buttonRows: a button wider than the panel gets its own line', () => {
   expect(buttonRows(['α'.repeat(50), 'β'], 30)).toBe(2)
 })
 
-test('textRows: λέξεις σε γραμμές του πλάτους· λέξη πιο μακριά από τη γραμμή κόβεται', () => {
+test('textRows: words in lines of the width; a word longer than the line is cut', () => {
   expect(textRows('αβγ δε ζηθ', 6)).toBe(2)
   expect(textRows('α'.repeat(13), 5)).toBe(3)
   expect(textRows('', 10)).toBe(1)

@@ -1,10 +1,10 @@
-// Τι λέει το ιστορικό της συζήτησης: το τελευταίο outline, τι στάλθηκε, αν ειπώθηκε κάτι νέο.
+// What the conversation history says: the latest outline, what was sent, whether anything new was said.
 import type { SessionMessage } from 'claude-code'
 
 import type { Outline, PointThread, Turn } from '../types'
 import { parseOutline } from './parse'
 
-/** Γραμμές εντολών, έξοδοι εντολών και υπενθυμίσεις του engine: δεν είναι νέα κουβέντα. */
+/** Command lines, command outputs and engine reminders: they are not new talk. */
 const NOT_TALK = /^\s*<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|system-reminder)>/
 
 const lastOutlineAt = (messages: readonly SessionMessage[]): number => {
@@ -18,14 +18,14 @@ const lastOutlineAt = (messages: readonly SessionMessage[]): number => {
   return -1
 }
 
-/** Το τελευταίο outline του ιστορικού: μετά από rewind, αυτό που έμεινε. */
+/** The last outline in the history: after a rewind, the one that remained. */
 export const lastOutline = (messages: readonly SessionMessage[]): Outline | null => {
   const m = messages[lastOutlineAt(messages)]
 
   return m === undefined ? null : parseOutline(m.text)
 }
 
-/** Τα σημεία που το αρχείο τους αναφέρεται σε μήνυμα του χρήστη (στάλθηκαν στο κύριο chat). */
+/** The points whose file is mentioned in a user message (they were sent to the main chat). */
 export const sentIds = (messages: readonly SessionMessage[], threads: Record<string, PointThread>): string[] => {
   const said = messages.filter(m => m.role === 'user').map(m => m.text)
 
@@ -34,7 +34,7 @@ export const sentIds = (messages: readonly SessionMessage[], threads: Record<str
     .map(t => t.id)
 }
 
-/** Αν από το τελευταίο outline ειπώθηκε κάτι νέο· χωρίς outline, ναι. */
+/** Whether anything new was said since the last outline; with no outline, yes. */
 export const hasNewSince = (messages: readonly SessionMessage[]): boolean => {
   const at = lastOutlineAt(messages)
   if (at < 0) {
@@ -48,7 +48,7 @@ export const hasNewSince = (messages: readonly SessionMessage[]): boolean => {
     )
 }
 
-/** Σημειώνει `new` όσα σημεία δεν υπήρχαν στο προηγούμενο outline, ακόμη κι αν το AI δεν το έγραψε. */
+/** Marks as `new` the points that were not in the previous outline, even if the AI did not write it. */
 export const markNew = (outline: Outline, prev: Outline | null): Outline => {
   if (prev === null) {
     return outline
@@ -61,7 +61,7 @@ export const markNew = (outline: Outline, prev: Outline | null): Outline => {
   }
 }
 
-/** Αν το ιστορικό ξεκινά από σύνοψη (/compact ή αυτόματη): ό,τι ήταν πριν δεν φαίνεται πια. */
+/** Whether the history starts from a summary (/compact or automatic): whatever came before is no longer visible. */
 export const isCompacted = (messages: readonly SessionMessage[]): boolean =>
   messages.some(
     m =>
@@ -70,11 +70,11 @@ export const isCompacted = (messages: readonly SessionMessage[]): boolean =>
   )
 
 /**
- * Ό,τι προστέθηκε στο πάνελ μετά από όσα δόθηκαν στο τελευταίο outline. Η εξήγηση μετρά μόνο όταν γράφτηκε
- * από τα δεδομένα (`checked`)· η παλιά, από τη συζήτηση, δεν φέρνει κάτι νέο.
+ * What was added to the panel after what was given in the last outline. An explanation counts only when it was
+ * written from the data (`checked`); the old one, from the conversation, brings nothing new.
  */
 export const newTurns = (t: PointThread): Turn[] =>
   t.turns.slice(t.seen ?? 0).filter(turn => turn.kind !== 'explain' || turn.checked === true)
 
-/** Αν το πάνελ έχει κάτι που δεν έχει δοθεί ακόμα σε outline (τότε το /outline γράφει νέα έκδοση). */
+/** Whether the panel has something not yet given to an outline (then /outline writes a new version). */
 export const hasFreshFindings = (threads: Record<string, PointThread>): boolean => Object.values(threads).some(t => newTurns(t).length > 0)

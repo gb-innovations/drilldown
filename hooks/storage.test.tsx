@@ -18,17 +18,17 @@ const THREAD: PointThread = {
   flag: 'draft',
 }
 
-test('formatThread/parseThread αντιστρέφονται', () => {
+test('formatThread/parseThread round-trip', () => {
   expect(parseThread(formatThread(THREAD), THREAD.file)).toEqual(THREAD)
 })
 
-test('σημείο χωρίς αριθμό και χωρίς γονικό αντιστρέφεται', () => {
+test('a point with no number and no parent round-trips', () => {
   const t: PointThread = { ...THREAD, path: '', crumb: '', file: 'xronos.md', id: 'xronos', turns: [THREAD.turns[0]!], flag: 'none' }
 
   expect(parseThread(formatThread(t), t.file)).toEqual(t)
 })
 
-test('seen και conflict αντιστρέφονται, και ο λόγος βγαίνει από την τελευταία αναφορά', () => {
+test('seen and conflict round-trip, and the reason comes from the last report', () => {
   const t: PointThread = {
     ...THREAD,
     seen: 2,
@@ -40,7 +40,7 @@ test('seen και conflict αντιστρέφονται, και ο λόγος β
   expect(formatThread(t).split('\n')[0]).toBe('<!--dd:point id=pou-vrisketai path=3.2 flag=draft seen=2 conflict=yes-->')
 })
 
-test('παλιά κεφαλή χωρίς seen και conflict διαβάζεται χωρίς αυτά', () => {
+test('an old header without seen and conflict is read without them', () => {
   const old = ['<!--dd:point id=pou-vrisketai path=3.2 flag=draft-->', ...formatThread(THREAD).split('\n').slice(1)].join('\n')
   const t = parseThread(old, THREAD.file)
 
@@ -48,13 +48,13 @@ test('παλιά κεφαλή χωρίς seen και conflict διαβάζετα
   expect('seen' in t || 'conflict' in t).toBe(false)
 })
 
-test('conflict χωρίς γραμμή ΣΥΜΦΩΝΙΑ παίρνει τον προεπιλεγμένο λόγο', () => {
+test('conflict without an AGREEMENT line gets the default reason', () => {
   const head = formatThread(THREAD).replace('flag=draft', 'flag=draft conflict=yes')
 
   expect(parseThread(head, THREAD.file).conflict).toBe(DEFAULT_REASON)
 })
 
-test('mergeThreads: κρατά όποιο έχει περισσότερα μηνύματα· σε ισοπαλία τον δίσκο', () => {
+test('mergeThreads: keeps whichever has more messages; on a tie, the disk one', () => {
   const longer: PointThread = { ...THREAD, turns: [...THREAD.turns, { who: 'user', text: 'νέο' }] }
   const disk = { a: { ...THREAD, id: 'a', flag: 'ok' as const }, b: { ...THREAD, id: 'b' } }
   const atom = { a: { ...THREAD, id: 'a', flag: 'none' as const }, b: { ...longer, id: 'b' }, c: { ...THREAD, id: 'c' } }
@@ -66,7 +66,7 @@ test('mergeThreads: κρατά όποιο έχει περισσότερα μην
   expect(merged.c).toBeUndefined()
 })
 
-test('μηνύματα από τα δεδομένα αντιστρέφονται με τον τίτλο τους· οι παλιοί τίτλοι μένουν', () => {
+test('messages from the data round-trip with their heading; the old headings stay', () => {
   const t: PointThread = {
     ...THREAD,
     turns: [
@@ -86,7 +86,7 @@ test('μηνύματα από τα δεδομένα αντιστρέφονται
   expect(text).toContain('### AI\nπαλιά απάντηση')
 })
 
-test('ο λόγος του ⚠ βγαίνει και από εξήγηση ή απάντηση', () => {
+test('the reason for the ⚠ also comes from an explanation or an answer', () => {
   const t: PointThread = {
     ...THREAD,
     conflict: 'δύο κομμάτια',

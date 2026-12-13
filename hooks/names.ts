@@ -1,4 +1,4 @@
-// Ονόματα: εντολές, φάκελοι και αρχεία (ελληνικά σε λατινικά, μικρά, με παύλες).
+// Names: commands, folders and files (Greek in Latin letters, lowercase, with hyphens).
 
 const LETTERS: Record<string, string> = {
   α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm',
@@ -6,8 +6,8 @@ const LETTERS: Record<string, string> = {
 }
 
 /**
- * Οι πρώτες `words` λέξεις σε λατινικά, χωρίς λέξεις 1–2 γραμμάτων που δεν είναι αριθμοί.
- * Ό,τι δεν είναι γράμμα ή ψηφίο γίνεται παύλα.
+ * The first `words` words in Latin letters, without words of 1–2 letters that are not numbers.
+ * Anything that is not a letter or digit becomes a hyphen.
  */
 export const latin = (text: string, words: number): string =>
   text
@@ -22,7 +22,7 @@ export const latin = (text: string, words: number): string =>
     .slice(0, words)
     .join('-')
 
-/** `<ημερομηνία>-<3 λέξεις του τίτλου>`, με `-2`, `-3`… όταν το όνομα υπάρχει ήδη. */
+/** `<date>-<3 words of the title>`, with `-2`, `-3`… when the name already exists. */
 export const folderName = async (date: string, title: string, isTaken: (name: string) => Promise<boolean>): Promise<string> => {
   const words = latin(title, 3)
   const base = words === '' ? `${date}-outline` : `${date}-${words}`
@@ -30,7 +30,7 @@ export const folderName = async (date: string, title: string, isTaken: (name: st
   return freeName(base, isTaken)
 }
 
-/** Το `base`, ή το πρώτο ελεύθερο `base-2`, `base-3`… */
+/** The `base`, or the first free `base-2`, `base-3`… */
 export const freeName = async (base: string, isTaken: (name: string) => Promise<boolean>): Promise<string> => {
   let name = base
   for (let n = 2; await isTaken(name); n++) {
@@ -40,5 +40,5 @@ export const freeName = async (base: string, isTaken: (name: string) => Promise<
   return name
 }
 
-/** Το αρχείο ενός σημείου: `<αριθμός>-<όνομα>.md`, ή `<όνομα>.md` χωρίς αριθμό. */
+/** The file of a point: `<number>-<name>.md`, or `<name>.md` without a number. */
 export const pointFile = (path: string, id: string): string => (path === '' ? `${id}.md` : `${path}-${id}.md`)

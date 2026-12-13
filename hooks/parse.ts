@@ -1,10 +1,10 @@
-// Ανάγνωση του outline που γράφει το AI: σημεία με κρυφά ονόματα, φάκελος, έκδοση.
+// Reading the outline that the AI writes: points with hidden names, folder, version.
 import type { Outline, OutlinePoint } from '../types'
 
-/** Η κεφαλή, γυμνή ή με ιδιότητες: `<!--dd:outline-->`, `<!--dd:outline folder=… v=…-->`. */
+/** The header, bare or with attributes: `<!--dd:outline-->`, `<!--dd:outline folder=… v=…-->`. */
 const HEAD = /<!--dd:outline((?:\s+[a-z]+=[^\s>]+)*)\s*-->/
 const HEAD_LINE = /^[ \t]*<!--dd:outline[^>]*-->[ \t]*(?:\n|$)/m
-/** Το όνομα ενός σημείου στο τέλος της γραμμής, με `new`, `changed` ή `fixed`. */
+/** The name of a point at the end of the line, with `new`, `changed` or `fixed`. */
 const MARK = /[ \t]*<!--dd:([a-z0-9][a-z0-9-]*)(?:\s+(new|changed|fixed))?\s*-->[ \t]*$/
 const ANY_MARK = /[ \t]*<!--dd:[^>]*-->/g
 const NUMBERED = /^(\s*)(\d+)[.)]\s+(.*)$/
@@ -13,15 +13,15 @@ const HEADING = /^\s*(?:#+\s+.*|\*\*[^*]+\*\*:?)\s*$/
 const FENCE = /^\s*```/
 const TABLE = /^\s*\|/
 
-/** Ένα κομμάτι του outline με τη σειρά που φαίνεται: ό,τι χρειάζεται η ζωγραφική. */
+/** A piece of the outline, in the order it shows: what the drawing needs. */
 export type Block = {
   kind: 'title' | 'heading' | 'blank' | 'item' | 'para' | 'markdown'
   depth: 0 | 1 | 2
-  /** `1. ` ή `- ` για γραμμή λίστας, αλλιώς `''` */
+  /** `1. ` or `- ` for a list line, otherwise `''` */
   prefix: string
-  /** το markdown χωρίς σχόλια· για `markdown` (πίνακας, κώδικας) όλο το κομμάτι */
+  /** the markdown without comments; for `markdown` (table, code) the whole piece */
   text: string
-  /** το σημείο, όταν η γραμμή έχει όνομα */
+  /** the point, when the line has a name */
   point?: OutlinePoint
 }
 
@@ -34,17 +34,17 @@ const depthOf = (n: number): 0 | 1 | 2 => (n <= 0 ? 0 : n === 1 ? 1 : 2)
 
 const plain = (line: string): string => line.replace(ANY_MARK, '').trim()
 
-/** Βγάζει τη γραμμή της κεφαλής και όλα τα κρυφά σχόλια· κρατά ό,τι άλλο υπάρχει. */
+/** Removes the header line and all the hidden comments; keeps everything else. */
 export const stripMarkers = (text: string): string => text.replace(HEAD_LINE, '').replace(ANY_MARK, '').replace(/^(?:[ \t]*\n)+/, '')
 
-/** Η κεφαλή όπως είναι γραμμένη (`<!--dd:outline folder=… v=…-->`), ή null. */
+/** The header as it is written (`<!--dd:outline folder=… v=…-->`), or null. */
 export const headerOf = (text: string): string | null => HEAD.exec(text)?.[0] ?? null
 
-/** Γράφει φάκελο και έκδοση στην κεφαλή· κείμενο χωρίς κεφαλή μένει όπως είναι. */
+/** Writes folder and version into the header; text without a header stays as it is. */
 export const setHeader = (text: string, folder: string, version: number): string =>
   text.replace(HEAD, `<!--dd:outline folder=${folder} v=${version}-->`)
 
-/** Τα κομμάτια του outline μετά την κεφαλή, με τα σημεία και τα μοναδικά τους ονόματα. */
+/** The pieces of the outline after the header, with the points and their unique names. */
 export const blocks = (raw: string): Block[] => {
   const head = HEAD.exec(raw)
   const lines = (head === null ? raw : raw.slice(head.index + head[0].length)).replace(/^[ \t]*\n/, '').split('\n')
@@ -57,7 +57,7 @@ export const blocks = (raw: string): Block[] => {
   let isAfterBlank = false
   let hasTitle = false
 
-  /** Αν η γραμμή κλείνει με όνομα, το ανοιχτό κομμάτι γίνεται σημείο. */
+  /** If the line ends with a name, the open piece becomes a point. */
   const attach = (line: string): void => {
     const mark = MARK.exec(line)
     if (open === null || mark === null) {
@@ -172,8 +172,8 @@ export const blocks = (raw: string): Block[] => {
 }
 
 /**
- * Outline είναι μόνο κείμενο που η πρώτη μη κενή γραμμή του είναι η κεφαλή. Ένα μήνυμα που απλώς
- * αναφέρει την κεφαλή πιο κάτω (σε κώδικα, σε παράθεση) δεν είναι outline.
+ * An outline is only text whose first non-empty line is the header. A message that only
+ * mentions the header further down (in code, in a quote) is not an outline.
  */
 export const parseOutline = (text: string): Outline | null => {
   const raw = text.replace(/^\s+/, '')

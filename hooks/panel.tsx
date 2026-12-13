@@ -1,5 +1,5 @@
-// Το πάνελ «Λεπτομέρειες»: εξήγηση ενός σημείου και ερωτήσεις, με το AI της συνεδρίας (fork).
-// Τίποτα από εδώ δεν μπαίνει στη συζήτηση· όλα γράφονται στο αρχείο του σημείου.
+// The "Details" panel: explanation of a point and questions, with the session's AI (fork).
+// Nothing from here goes into the conversation; everything is written to the point's file.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderInput } from 'claude-code'
 
@@ -17,21 +17,21 @@ import { conclusionPrompt, verifiedPrompt, VERIFIER_PROMPT, type Prompted } from
 import { mergeThreads, projectDir, readThreads, writeThread } from './storage'
 
 export const PANE = 'drilldown'
-// ίδια δήλωση με το i18n.ts και το register.tsx
+// same declaration as in i18n.ts and register.tsx
 const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
-/** Ο λόγος ενός ⚠ όταν το AI δεν έγραψε λόγο: αποθηκεύεται στη γλώσσα της στιγμής, φαίνεται στη γλώσσα της ρύθμισης. */
+/** The reason for a ⚠ when the AI wrote no reason: stored in the language of the moment, shown in the language of the setting. */
 const isDefaultReason = (reason: string): boolean => reason === TEXT.el.defaultReason || reason === TEXT.en.defaultReason
 
-/** Το φόντο του πάνελ σε όλο το παράθυρο: το γκρι των μηνυμάτων του χρήστη, που ακολουθεί το θέμα. */
+/** The panel's background in full window: the grey of the user's messages, which follows the theme. */
 const FULL_BACKGROUND = 'userMessageBackground'
-/** Σε όλο το παράθυρο το κείμενο φτάνει ως εδώ: πιο μακριές γραμμές διαβάζονται δύσκολα. */
+/** In full window the text reaches up to here: longer lines are hard to read. */
 const FULL_COLUMNS = 110
 
-/** Η επιλογή «Μεγάλωσε / Μίκρυνε», για πάντα (και σε νέες συζητήσεις). */
+/** The "Expand / Shrink" choice, kept for good (also in new conversations). */
 const FULL_KEY = 'paneFull'
 
-/** Αν ο χρήστης θέλει το πάνελ σε όλο το παράθυρο. Ό,τι δεν διαβάζεται μετρά ως «στο πλάι». */
+/** Whether the user wants the panel in full window. Anything that can't be read counts as "at the side". */
 async function wantsFull($: EngineInterface): Promise<boolean> {
   try {
     return (await $.store.get(FULL_KEY)) === true
@@ -41,8 +41,8 @@ async function wantsFull($: EngineInterface): Promise<boolean> {
 }
 
 /**
- * Κάθε άνοιγμα του πάνελ: σε όλο το παράθυρο αν το θέλει ο χρήστης, αλλιώς στο πλάι. Το Claude Code το μεγαλώνει μόνο
- * μετά από κλικ ή πλήκτρο του χρήστη, και το Escape το γυρίζει στο πλάι χωρίς να αλλάζει την επιλογή.
+ * Every opening of the panel: in full window if the user wants it, otherwise at the side. Claude Code enlarges it only
+ * after a click or key press by the user, and Escape returns it to the side without changing the choice.
  */
 async function openPane($: EngineInterface, full?: boolean): Promise<void> {
   const isFull = full ?? (await wantsFull($))
@@ -50,15 +50,15 @@ async function openPane($: EngineInterface, full?: boolean): Promise<void> {
 }
 
 /**
- * «Μεγάλωσε» / «Μίκρυνε»: κρατά την επιλογή, ξανανοίγει το πάνελ έτσι, και το πάει στην αρχή του σημείου. Χωρίς αυτό,
- * όποιος είχε κυλήσει ως το τέλος στο πλάι έβλεπε άδειο παράθυρο: στο φαρδύ πάνελ το κείμενο πιάνει λιγότερες γραμμές,
- * και η θέση κύλισης έμενε πιο κάτω από το τέλος του (δοκιμή σε τερματικό, 7/12/2026).
+ * "Expand" / "Shrink": keeps the choice, reopens the panel that way, and takes it to the start of the point. Without this,
+ * anyone who had scrolled to the end at the side saw an empty window: in the wide panel the text takes fewer lines,
+ * and the scroll position stayed below its end (tested in a terminal, 7/12/2026).
  */
 export async function setFull($: EngineInterface, full: boolean): Promise<void> {
   try {
     await $.store.set(FULL_KEY, full)
   } catch {
-    // χωρίς store η επιλογή ισχύει μόνο τώρα
+    // without a store the choice holds only for now
   }
   await openPane($, full)
   const id = await read($, openState)
@@ -67,17 +67,17 @@ export async function setFull($: EngineInterface, full: boolean): Promise<void> 
   }
 }
 
-/** Τα σταθερά κείμενα στη γλώσσα της ρύθμισης. */
+/** The fixed texts in the language of the setting. */
 async function textsOf($: EngineInterface): Promise<Texts> {
   return TEXT[(await read($, langState)).ui]
 }
-/** Όσο πλάτος γίνεται: το engine το περιορίζει στο 45% του τερματικού, και ό,τι σύρει ο χρήστης κερδίζει. */
+/** As wide as possible: the engine limits it to 45% of the terminal, and whatever the user drags wins. */
 const WIDE = 200
 
-/** Το πλάτος του πάνελ όπως το είδε η τελευταία ζωγραφική: το AI γράφει γι' αυτό. */
+/** The panel's width as the last paint saw it: the AI writes for it. */
 let paneColumns = 60
 
-// Οι ίδιες τιμές με το register.tsx (το engine θέλει δήλωση σε κάθε αρχείο που τις χρησιμοποιεί).
+// The same values as in register.tsx (the engine wants a declaration in every file that uses them).
 const outlineState = atom({ plugin: 'drilldown', key: 'outline' } as const, null as Outline | null, { shape: 'outline-1' })
 const threadsState = atom({ plugin: 'drilldown', key: 'threads' } as const, {} as Record<string, PointThread>, {
   shape: 'threads-1',
@@ -85,16 +85,16 @@ const threadsState = atom({ plugin: 'drilldown', key: 'threads' } as const, {} a
 const openState = atom({ plugin: 'drilldown', key: 'open' } as const, null as string | null)
 const busyState = atom({ plugin: 'drilldown', key: 'busy' } as const, null as string | null)
 const failureState = atom({ plugin: 'drilldown', key: 'failure' } as const, null as { id: string; text: string } | null)
-/** Σημείο → ποια στοιχεία (`item-<last>`) και ενότητες (`sec-<last>-<j>`) είναι ανοιχτά στο πάνελ. */
+/** Point → which items (`item-<last>`) and sections (`sec-<last>-<j>`) are open in the panel. */
 const foldsState = atom({ plugin: 'drilldown', key: 'folds' } as const, {} as Record<string, string[]>)
-/** Σημείο → στοιχεία που ήρθαν όσο το πάνελ έδειχνε άλλο σημείο: ανοίγουν όταν ξαναπάς σε αυτό. */
+/** Point → items that arrived while the panel showed another point: they open when you go back to it. */
 const freshState = atom({ plugin: 'drilldown', key: 'fresh' } as const, {} as Record<string, string[]>)
 const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, { id: string; kind: WorkKind; fact?: number; wait?: number }>)
 
-/** Δουλειά του πάνελ στο παρασκήνιο: εξήγηση ή απάντηση από τα δεδομένα. */
+/** Panel work in the background: an explanation or an answer from the data. */
 type WorkKind = 'explain' | 'answer'
 
-/** Σημεία που ξεκινούν κάτι αυτή τη στιγμή (κλικ, ερώτηση, «Στείλε»): ελέγχεται πριν από κάθε await. */
+/** Points that are starting something right now (click, question, "Send"): checked before every await. */
 const claimed = new Set<string>()
 const claim = (id: string): boolean => {
   if (claimed.has(id)) {
@@ -112,21 +112,21 @@ const SEARCH = 'drilldown: ψάξιμο για'
 const CHECK = 'drilldown: έλεγχος για'
 const PENDING = 'pending:'
 
-/** Οι agents του πάνελ που ξεκίνησαν σε αυτή τη φόρτωση (η φύλαξη αρνείται γι' αυτούς και όταν αποτύχει). */
+/** The panel's agents that started in this load (the guard denies for them even when it fails). */
 const ours = new Set<string>()
-/** Ο τύπος agent του πάνελ· `general-purpose` αν δεν καταχωρίστηκε ο δικός μας. */
+/** The panel's agent type; `general-purpose` if ours was not registered. */
 let verifierType = 'general-purpose'
-/** Αν υπάρχει το κλουβί του macOS· τότε οι agents του πάνελ υπολογίζουν με το δικό μας εργαλείο, όχι με Bash. */
+/** Whether the macOS sandbox exists; then the panel's agents compute with our own tool, not with Bash. */
 let sandboxed = false
-/** Ο φάκελος όπου επιτρέπονται εγγραφές μέσα στο κλουβί (προσωρινά αρχεία του shell και των εντολών). */
+/** The folder where writes are allowed inside the sandbox (temporary files of the shell and of the commands). */
 let scratch = ''
 
 const SANDBOX = '/usr/bin/sandbox-exec'
-/** Το εργαλείο υπολογισμών του πάνελ, όπως το ονομάζει το engine (`mcp__<plugin>__<name>`). */
+/** The panel's compute tool, as the engine names it (`mcp__<plugin>__<name>`). */
 export const COMPUTE = 'mcp__drilldown__compute'
 /**
- * Το κλουβί: καμία εγγραφή αρχείου έξω από το `scratch`, κανένα δίκτυο, κανένα σήμα σε άλλες διεργασίες,
- * κανένα Apple event, καμία αλλαγή ρυθμίσεων του συστήματος, και όχι τα εργαλεία που αλλάζουν κάτι μέσω άλλων.
+ * The sandbox: no file writes outside `scratch`, no network, no signals to other processes,
+ * no Apple events, no changes to system settings, and not the tools that change things through others.
  */
 const profileFor = (dir: string): string =>
   [
@@ -138,21 +138,21 @@ const profileFor = (dir: string): string =>
     '(deny mach-lookup (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent"))',
     '(deny process-exec (literal "/usr/bin/osascript") (literal "/usr/bin/defaults") (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/security") (literal "/usr/bin/shortcuts") (literal "/usr/bin/sudo"))',
   ].join('')
-/** Τα εργαλεία που επιτρέπονται πάντα στους agents του πάνελ (και η παράδοση της αναφοράς). */
-// WebSearch/WebFetch περνούν από τους κανόνες του χρήστη και το auto mode (`pass()`), όπως στο κύριο chat
+/** The tools always allowed for the panel's agents (and the report hand-off). */
+// WebSearch/WebFetch go through the user's rules and auto mode (`pass()`), as in the main chat
 const ALLOWED = new Set(['Read', 'Grep', 'Glob', 'ToolSearch', 'SubagentHandback', 'WebSearch', 'WebFetch'])
 export const GUARD_REASON =
-  'Το πάνελ μόνο διαβάζει. Επιτρέπονται: Read, Grep, Glob, αναζήτηση και ανάγνωση σελίδων (WebSearch, WebFetch) με τους κανόνες σου, και υπολογισμοί (python3, jq, grep, wc) με το εργαλείο υπολογισμών, χωρίς εγγραφή αρχείων.'
-const COMPUTE_ONLY = 'Το εργαλείο υπολογισμών είναι μόνο για το πάνελ «Λεπτομέρειες» του drilldown.'
+  'The panel only reads. Allowed: Read, Grep, Glob, searching and reading pages (WebSearch, WebFetch) under your rules, and computations (python3, jq, grep, wc) with the compute tool, without writing files.'
+const COMPUTE_ONLY = 'The compute tool is only for the "Details" panel of drilldown.'
 const COMPUTE_TEXT =
-  'Τρέχει μία εντολή shell (zsh) μόνο για ανάγνωση και υπολογισμούς: python3 (και `python3 - <<EOF`), jq, grep, wc, awk, sort, git log. Δεν γράφει αρχεία (μόνο στο $TMPDIR), δεν έχει δίκτυο. Επιστρέφει την έξοδο και τον κωδικό εξόδου.'
+  'Runs one shell command (zsh) for reading and computations only: python3 (and `python3 - <<EOF`), jq, grep, wc, awk, sort, git log. It does not write files (only in $TMPDIR) and has no network. Returns the output and the exit code.'
 const OUTPUT_LIMIT = 30000
 
 export const panelAgentType = (): string => verifierType
 
 /**
- * Καταχωρίζει το εργαλείο υπολογισμών (όταν υπάρχει κλουβί) και τον τύπο agent του πάνελ· τίποτα από αυτά
- * δεν σταματά την έναρξη. Χωρίς κλουβί, ο agent έχει Bash, που η φύλαξη αφήνει μόνο για ανάγνωση.
+ * Registers the compute tool (when the sandbox exists) and the panel's agent type; none of this
+ * stops startup. Without the sandbox, the agent has Bash, which the guard allows only for reading.
  */
 export async function setupPanelAgent($: EngineInterface): Promise<void> {
   let compute: string | null = null
@@ -166,7 +166,7 @@ export async function setupPanelAgent($: EngineInterface): Promise<void> {
         await $.tool.register({
           name: 'compute',
           description: COMPUTE_TEXT,
-          inputSchema: { type: 'object', properties: { command: { type: 'string', description: 'Η εντολή' } }, required: ['command'] },
+          inputSchema: { type: 'object', properties: { command: { type: 'string', description: 'The command' } }, required: ['command'] },
           isDeferred: false,
         })
       ).tool
@@ -178,7 +178,7 @@ export async function setupPanelAgent($: EngineInterface): Promise<void> {
   try {
     const r = await $.agent.register({
       name: 'verifier',
-      description: 'drilldown: εξήγηση και έλεγχος ενός σημείου στα δεδομένα (μόνο για το πάνελ)',
+      description: 'drilldown: explanation and check of one point against the data (panel only)',
       prompt: VERIFIER_PROMPT,
       tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch', compute ?? 'Bash'],
       background: true,
@@ -190,16 +190,16 @@ export async function setupPanelAgent($: EngineInterface): Promise<void> {
   }
 }
 
-/** Τρέχει την εντολή του εργαλείου υπολογισμών μέσα στο κλουβί, για agents του πάνελ μόνο. */
+/** Runs the compute tool's command inside the sandbox, for the panel's agents only. */
 export async function runCompute($: EngineInterface, e: { agentId?: string; command?: unknown }): Promise<{ result: string } | { deny: string }> {
   if (!sandboxed) {
-    return { deny: 'Δεν υπάρχει κλουβί (sandbox-exec) σε αυτόν τον υπολογιστή.' }
+    return { deny: 'There is no sandbox (sandbox-exec) on this computer.' }
   }
   if (e.agentId === undefined || !(await isOurs($, e.agentId))) {
     return { deny: COMPUTE_ONLY }
   }
   if (typeof e.command !== 'string' || e.command.trim() === '') {
-    return { deny: 'Λείπει η εντολή.' }
+    return { deny: 'The command is missing.' }
   }
   await $.process.run(['/bin/mkdir', '-p', scratch])
   let r: Awaited<ReturnType<EngineInterface['process']['run']>>
@@ -210,16 +210,16 @@ export async function runCompute($: EngineInterface, e: { agentId?: string; comm
       timeoutMs: 120_000,
     })
   } catch (err) {
-    return { deny: `Η εντολή δεν τελείωσε: ${err instanceof Error ? err.message : String(err)}` }
+    return { deny: `The command did not finish: ${err instanceof Error ? err.message : String(err)}` }
   }
-  const text = [`κωδικός εξόδου: ${r.exitCode}`, r.stdout, r.stderr === '' ? '' : `[stderr]\n${r.stderr}`].filter(x => x !== '').join('\n')
+  const text = [`exit code: ${r.exitCode}`, r.stdout, r.stderr === '' ? '' : `[stderr]\n${r.stderr}`].filter(x => x !== '').join('\n')
 
-  return { result: text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[κόπηκε στους ${OUTPUT_LIMIT} χαρακτήρες]` : text }
+  return { result: text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[cut at ${OUTPUT_LIMIT} characters]` : text }
 }
 
 export const isRemembered = (agentId: string): boolean => ours.has(agentId)
 
-/** Αν ο agent είναι του πάνελ: ξεκίνησε εδώ, περιμένουμε την αναφορά του, ή η λίστα λέει ότι τον ξεκίνησε το drilldown. */
+/** Whether the agent belongs to the panel: it started here, we are waiting for its report, or the list says drilldown started it. */
 export async function isOurs($: EngineInterface, agentId: string): Promise<boolean> {
   if (ours.has(agentId) || (await read($, workState))[agentId] !== undefined) {
     return true
@@ -230,9 +230,9 @@ export async function isOurs($: EngineInterface, agentId: string): Promise<boole
 }
 
 /**
- * Η φύλαξη. Για agents του πάνελ: ανάγνωση και η παράδοση της αναφοράς όπως τα κρίνει η συνεδρία· το εργαλείο
- * υπολογισμών επιτρέπεται, εκτός αν οι κανόνες του χρήστη το αρνούνται· το Bash μόνο όταν το Claude Code το
- * χαρακτηρίζει ανάγνωση· όλα τα άλλα όχι. Το εργαλείο υπολογισμών δεν το καλεί κανείς άλλος.
+ * The guard. For the panel's agents: reading and the report hand-off as the session judges them; the compute
+ * tool is allowed, unless the user's rules deny it; Bash only when Claude Code marks it as
+ * reading; nothing else. No one else calls the compute tool.
  */
 export async function guardTool<R extends { decision: string; reason?: string }>(
   $: EngineInterface,
@@ -263,7 +263,7 @@ const labelOf = (text: string): string => {
   return words.length > 6 ? `${words.slice(0, 6).join(' ')}…` : words.join(' ')
 }
 
-/** Νέα συζήτηση σημείου: διαδρομή από τους γονείς ως το σημείο. */
+/** New point conversation: path from the parents to the point. */
 const newThread = (outline: Outline, point: OutlinePoint): PointThread => {
   const chain: OutlinePoint[] = [point]
   for (let p = point; p.parentId !== undefined; ) {
@@ -286,12 +286,12 @@ const newThread = (outline: Outline, point: OutlinePoint): PointThread => {
   }
 }
 
-/** Ουρά εγγραφών ανά σημείο: κάθε εγγραφή γράφει την τελευταία μορφή της συζήτησης, με τη σειρά. */
+/** Write queue per point: each write writes the latest form of the conversation, in order. */
 const writes = new Map<string, Promise<void>>()
 
 /**
- * Αλλάζει τη συζήτηση ενός σημείου πάνω στην τελευταία της μορφή, όχι σε αντίγραφο που πάρθηκε πριν
- * από μια αναμονή, και γράφει το αρχείο. Το `change` επιστρέφει undefined για «καμία αλλαγή».
+ * Changes a point's conversation on its latest form, not on a copy taken before
+ * a wait, and writes the file. `change` returns undefined for "no change".
  */
 export async function changeThread(
   $: EngineInterface,
@@ -315,9 +315,9 @@ export async function changeThread(
 }
 
 /**
- * Μετά από νέα έκδοση του outline: όσα δόθηκαν στο AI μετρούν ως «είδε» (`seen`), και ένα ⚠ που είδε
- * σβήνει όταν η έκδοση σημείωσε το σημείο «διορθώθηκε» ή «άλλαξε» — εκτός αν από τότε ήρθε νέα αναφορά
- * που διαφωνεί. Διαβάζει από τον δίσκο: το atom μπορεί να είναι άδειο ή άλλου φακέλου (fork).
+ * After a new version of the outline: what was given to the AI counts as "seen" (`seen`), and a ⚠ it saw
+ * clears when the version marked the point "fixed" or "changed" — unless a new report that disagrees
+ * has come since. Reads from disk: the atom may be empty or belong to another folder (fork).
  */
 export async function settleThreads($: EngineInterface, outline: Outline, prompted: Prompted): Promise<void> {
   const folder = outline.folder
@@ -356,14 +356,14 @@ async function fail($: EngineInterface, id: string, text: string): Promise<void>
 }
 
 /**
- * Κυλά το πάνελ μετά από αλλαγή στο σημείο που δείχνει: στην αρχή, στο τέλος, ή στην αρχή του μηνύματος i, ώστε να
- * φαίνεται το σωστό κομμάτι (χωρίς αυτήν, όταν το κείμενο μικραίνει, μένουν κενές γραμμές πάνω από το κάτω μέρος). Για το
- * τέλος, το κενό `room` και όχι `'end'`: εκείνο ακολουθεί το τέλος όσο μεγαλώνει το κείμενο χωρίς να ξαναζωγραφίζει, και
- * το κάτω μέρος θα έμενε σε παλιά θέση. Δεν πετά ποτέ σφάλμα.
+ * Scrolls the panel after a change in the point it shows: to the start, to the end, or to the start of message i, so that
+ * the right part shows (without this, when the text shrinks, blank lines stay above the bottom part). For the
+ * end, the empty `room` and not `'end'`: that one follows the end as the text grows without repainting, and
+ * the bottom part would stay in an old position. Never throws.
  */
 /**
- * Ανοίγει ή κλείνει ένα στοιχείο (`item-<last>`) ή μια ενότητα (`sec-<last>-<j>`) του σημείου. Όταν κλείνει, το πάνελ
- * κυλά όσο χρειάζεται ώστε η γραμμή του να φαίνεται (αλλιώς μπορεί να μείνουν κενές γραμμές στη θέση του).
+ * Opens or closes an item (`item-<last>`) or a section (`sec-<last>-<j>`) of the point. When it closes, the panel
+ * scrolls as much as needed so that its line shows (otherwise blank lines may stay in its place).
  */
 export async function toggleFold($: EngineInterface, id: string, key: string): Promise<void> {
   const open = (await read($, foldsState))[id] ?? []
@@ -378,7 +378,7 @@ export async function toggleFold($: EngineInterface, id: string, key: string): P
   }
 }
 
-/** Λίγο παραπάνω από μία ζωγραφική του πάνελ στο τερματικό (έως 30 τον δευτερόλεπτο). */
+/** A little more than one paint of the panel in the terminal (up to 30 per second). */
 const REDRAW_MS = 80
 
 async function reveal($: EngineInterface, id: string, to: 'start' | 'end' | number | { key: string }): Promise<void> {
@@ -394,11 +394,11 @@ async function reveal($: EngineInterface, id: string, to: 'start' | 'end' | numb
           : typeof to === 'number'
             ? ({ in: PANE, to: { key: `label-${to}` }, block: 'start' } as const)
             : ({ in: PANE, to: { key: to.key }, block: 'nearest' } as const)
-    // μετά από μία ζωγραφική: η κύλιση υπολογίζεται πάνω σε ό,τι φαίνεται, και αμέσως μετά από μια αλλαγή φαίνεται
-    // ακόμα το παλιό κείμενο (δοκιμάστηκε στο spikes/pane-footer, commit 69b42ae, σβησμένο πια)
+    // after one paint: the scroll is computed on what is shown, and right after a change the old text is still
+    // shown (tested in spikes/pane-footer, commit 69b42ae, now deleted)
     $.clock.after(REDRAW_MS, () => void $.ui.scroll(target).catch(() => undefined))
   } catch {
-    // κλειστό πάνελ, ή κανείς δεν κυλά (τεστ): τίποτα δεν σταματά γι' αυτό
+    // closed panel, or nobody scrolls (tests): nothing stops because of it
   }
 }
 
@@ -407,8 +407,8 @@ type Fresh = { t: PointThread; point: OutlinePoint }
 const ENDED = new Set(['completed', 'failed', 'killed'])
 
 /**
- * Ξεχνά δουλειές που ο agent τους τελείωσε χωρίς αναφορά (π.χ. έκλεισε το Claude Code), ώστε να μην κρατούν
- * το σημείο σε «Ψάχνω και ελέγχω» ούτε μία από τις δύο θέσεις. Αν η αναφορά έρθει αργότερα, γράφεται κανονικά.
+ * Forgets jobs whose agent ended without a report (e.g. Claude Code was closed), so that they hold neither
+ * the point in "Searching and checking" nor one of the two slots. If the report comes later, it is written as usual.
  */
 async function pruneWork($: EngineInterface): Promise<void> {
   const work = await read($, workState)
@@ -428,7 +428,7 @@ async function pruneWork($: EngineInterface): Promise<void> {
   }
 }
 
-/** Αν τρέχει δουλειά του πάνελ για το σημείο (αφού ξεχαστούν όσες τελείωσαν χωρίς αναφορά). */
+/** Whether panel work is running for the point (after forgetting those that ended without a report). */
 async function running($: EngineInterface, id: string): Promise<boolean> {
   await pruneWork($)
 
@@ -436,13 +436,13 @@ async function running($: EngineInterface, id: string): Promise<boolean> {
 }
 
 /**
- * Ανοίγει το πάνελ σε μια συζήτηση. Αν δεν έχει ακόμα εξήγηση (και δεν τρέχει τίποτα), τη φτιάχνει (`make`)
- * και ζητά εξήγηση από τον agent του πάνελ, που ελέγχει στα δεδομένα.
+ * Opens the panel on a conversation. If it has no explanation yet (and nothing is running), creates it (`make`)
+ * and asks the panel's agent, which checks in the data, for an explanation.
  */
 async function openThread($: EngineInterface, id: string, make: (outline: Outline) => Fresh | null): Promise<void> {
   const mine = claim(id)
   try {
-    // κάθε άνοιγμα σημείου ξεκινά με κλειστά στοιχεία, εκτός από όσα ήρθαν όσο έβλεπες άλλο σημείο· πριν φανεί το σημείο
+    // every opening of a point starts with closed items, except those that arrived while you viewed another point; before the point shows
     const arrived = (await read($, freshState))[id] ?? []
     await update($, foldsState, s => ({ ...s, [id]: arrived }))
     await update($, freshState, s => ({ ...s, [id]: [] }))
@@ -470,7 +470,7 @@ async function openThread($: EngineInterface, id: string, make: (outline: Outlin
   }
 }
 
-/** Κλικ σε σημείο: ανοίγει το πάνελ· την πρώτη φορά ζητά εξήγηση από το AI. Η γραμμή σύνοψης ανοίγει τα παλιά σημεία. */
+/** Click on a point: opens the panel; the first time it asks the AI for an explanation. The summary line opens the old points. */
 export async function openPoint($: EngineInterface, id: string): Promise<void> {
   const outline = lastOutline(await $.session.messages())
   if (outline?.points.find(p => p.id === id)?.kind === 'summary') {
@@ -484,7 +484,7 @@ export async function openPoint($: EngineInterface, id: string): Promise<void> {
   })
 }
 
-/** Πάνελ για κείμενο που επέλεξε ο χρήστης με το ποντίκι (`/drill`). */
+/** Panel for text the user selected with the mouse (`/drill`). */
 export async function openSelection($: EngineInterface, text: string): Promise<void> {
   const words = latin(text, 3)
   const id = `epilogi-${words === '' ? 'keimeno' : words}`
@@ -497,7 +497,7 @@ export async function openSelection($: EngineInterface, text: string): Promise<v
   }))
 }
 
-/** Κλικ στη γραμμή σύνοψης: το πάνελ δείχνει τη σύνοψη και τα παλιά σημεία που έχουν συζήτηση. */
+/** Click on the summary line: the panel shows the summary and the old points that have a conversation. */
 export async function openSummary($: EngineInterface): Promise<void> {
   const outline = lastOutline(await $.session.messages())
   const summary = outline?.points.find(p => p.kind === 'summary')
@@ -505,7 +505,7 @@ export async function openSummary($: EngineInterface): Promise<void> {
   await openPane($)
 }
 
-/** `/drill` χωρίς όρισμα: η επιλογή του ποντικιού· `/drill 3.2`: το σημείο. Επιστρέφει τη γραμμή της εντολής. */
+/** `/drill` without an argument: the mouse selection; `/drill 3.2`: the point. Returns the line the command shows. */
 export async function drillCommand($: EngineInterface, args: string): Promise<string> {
   const tx = await textsOf($)
   const outline = lastOutline(await $.session.messages())
@@ -531,7 +531,7 @@ export async function drillCommand($: EngineInterface, args: string): Promise<st
   return tx.detailsSelection
 }
 
-/** Σχόλιο ή ερώτηση στο πάνελ: μπαίνει `⚑` και απαντά το AI. Χωρίς συζήτηση ακόμα, η ερώτηση την ξεκινά. */
+/** Comment or question in the panel: a `⚑` is added and the AI answers. With no conversation yet, the question starts it. */
 export async function ask($: EngineInterface, id: string, text: string): Promise<void> {
   const question = text.trim()
   if (question === '') {
@@ -554,7 +554,7 @@ export async function ask($: EngineInterface, id: string, text: string): Promise
       return
     }
     await update($, failureState, () => null)
-    // πριν γραφτεί η ερώτηση: μια ερώτηση δεν μένει χωρίς απάντηση επειδή τρέχουν ήδη άλλοι έλεγχοι
+    // before the question is written: a question does not stay unanswered because other checks are already running
     if (Object.keys(await read($, workState)).length >= MAX_WORK) {
       const full = (await textsOf($)).full
       $.ui.toast(full)
@@ -575,13 +575,13 @@ export async function ask($: EngineInterface, id: string, text: string): Promise
 }
 
 /**
- * Το κείμενο με το οποίο συγκρίνουν το ψάξιμο και ο έλεγχος: του σημείου στο outline· για επιλογή
- * κειμένου ή σημείο που έφυγε, η εξήγησή του (η ετικέτα είναι κομμένη στους 20 χαρακτήρες).
+ * The text that the search and the check compare against: the point's text in the outline; for a text
+ * selection or a point that is gone, its explanation (the label is cut at 20 characters).
  */
 export const pointTextOf = (outline: Outline | null, t: PointThread): string =>
   outline?.points.find(p => p.id === t.id)?.text ?? t.turns.find(x => x.kind === 'explain')?.text ?? t.label
 
-/** «Εντάξει, δεν χρειάζεται αλλαγή»: φεύγουν το `⚑` και το `⚠`, η συζήτηση μένει. */
+/** "OK, no change needed": the `⚑` and the `⚠` go away, the conversation stays. */
 export async function markOk($: EngineInterface, id: string): Promise<void> {
   const outline = lastOutline(await $.session.messages())
   if (outline === null || outline.folder === null || (await read($, threadsState))[id] === undefined) {
@@ -599,12 +599,12 @@ export async function markOk($: EngineInterface, id: string): Promise<void> {
   await reveal($, id, 'end')
 }
 
-/** Η ετικέτα που μπαίνει μπροστά στο μήνυμα του κύριου chat. */
+/** The tag put in front of the message in the main chat. */
 const tagOf = (t: PointThread, tx: Texts): string => tx.tag({ label: t.label, path: t.path, isSelection: t.id.startsWith('epilogi-') })
 
 /**
- * «Στείλε στο κύριο chat»: το AI γράφει σε 1–2 προτάσεις τι κατέληξε ο χρήστης, και το mod
- * το βάζει στο πεδίο του κύριου chat, χωρίς να το στείλει. Ο χρήστης πατά Enter.
+ * "Send to main chat": the AI writes in 1–2 sentences what the user concluded, and the mod
+ * puts it in the main chat's input field, without sending it. The user presses Enter.
  */
 export async function sendToMain($: EngineInterface, id: string): Promise<void> {
   if (!claim(id)) {
@@ -631,8 +631,8 @@ export async function sendToMain($: EngineInterface, id: string): Promise<void> 
     await reveal($, id, 'end')
     const prompt = conclusionPrompt(outline, t, await read($, langState))
     const forked = await $.model.fork({ prompt })
-    // Πριν την πρώτη κλήση της διεργασίας (μετά από resume ή /clear) δεν υπάρχει τι να συνεχίσει το fork·
-    // το prompt έχει ήδη outline, σημείο και συζήτηση, άρα αρκεί μια απλή κλήση στο μοντέλο της συνεδρίας.
+    // Before the process's first call (after resume or /clear) there is nothing for the fork to continue;
+    // the prompt already has the outline, the point and the conversation, so a plain call to the session's model is enough.
     const r = !forked.isAnswered && forked.reason === 'nothing-to-fork' ? await $.model.complete({ model: await $.session.model(), prompt }) : forked
     const said = r.isAnswered ? ` ${r.text.trim()}` : ''
     const tx = await textsOf($)
@@ -647,18 +647,18 @@ export async function sendToMain($: EngineInterface, id: string): Promise<void> 
   }
 }
 
-/** Όριο για agents του πάνελ που τρέχουν μαζί (κόστος, κλικ κατά λάθος). */
+/** Limit for panel agents running at the same time (cost, accidental clicks). */
 const MAX_WORK = 2
 
 const KINDS: readonly WorkKind[] = ['explain', 'answer']
 
 /**
- * Ξεκινά τον agent του πάνελ (εξήγηση ή απάντηση που ελέγχει στα δεδομένα), στο παρασκήνιο· η αναφορά
- * του πιάνεται στο `agent.report`. Ένα σημείο μία δουλειά, το πολύ δύο συνολικά.
+ * Starts the panel's agent (an explanation or an answer that checks in the data), in the background; its report
+ * is caught in `agent.report`. One job per point, at most two in total.
  */
 /**
- * Η θέση του επόμενου fact για τη Ρώμη στην αναμονή. Κρατιέται ανάμεσα στις συνεδρίες· αν δεν διαβάζεται ή δεν είναι
- * ακέραιος ≥ 0, ξεκινά από το πρώτο. Δεν πετά ποτέ σφάλμα: η αναμονή δεν σταματά για ένα fact.
+ * The position of the next fact about Rome in the wait. Kept between sessions; if it can't be read or is not an
+ * integer ≥ 0, it starts from the first. Never throws: the wait does not stop for a fact.
  */
 async function nextFact($: EngineInterface): Promise<number> {
   try {
@@ -672,14 +672,14 @@ async function nextFact($: EngineInterface): Promise<number> {
   }
 }
 
-/** Κάθε πόσο αλλάζει το fact της αναμονής: 30 δευτερόλεπτα από την αρχή της. */
+/** How often the wait's fact changes: 30 seconds from its start. */
 const FACT_MS = 30_000
-/** Αριθμός κάθε αναμονής: μια νέα δουλειά με το ίδιο κλειδί (`pending:<id>`) δεν συνεχίζει την αλυσίδα της παλιάς. */
+/** Number of each wait: a new job with the same key (`pending:<id>`) does not continue the old one's chain. */
 let waits = 0
-/** Τα facts στη γλώσσα των σταθερών κειμένων: τα ίδια 50, με την ίδια σειρά. */
+/** The facts in the language of the fixed texts: the same 50, in the same order. */
 const factsIn = (ui: Ui): readonly string[] => (ui === 'en' ? FACTS_EN : FACTS)
 const factRowsAt = new Map<string, number>()
-/** Οι γραμμές του μακρύτερου fact σε αυτό το πλάτος και τη γλώσσα: τόσες πιάνει πάντα, για να μη μετακινείται ό,τι είναι από κάτω. */
+/** The lines of the longest fact at this width and language: it always takes that many, so that what is below does not move. */
 const factRows = (width: number, ui: Ui): number => {
   const known = factRowsAt.get(`${ui}:${width}`)
   if (known !== undefined) {
@@ -692,8 +692,8 @@ const factRows = (width: number, ui: Ui): number => {
 }
 
 /**
- * Κάθε λεπτό όσο τρέχει η δουλειά `key`: αν το σημείο της φαίνεται στο πάνελ, το επόμενο fact της ίδιας σειράς (έτσι η
- * επόμενη αναμονή συνεχίζει μετά το τελευταίο που φάνηκε). Σταματά μόλις φύγει η δουλειά. Δεν πετά ποτέ σφάλμα.
+ * Every 30 seconds (FACT_MS) while job `key` runs: if its point shows in the panel, the next fact of the same sequence (so the
+ * next wait continues after the last one shown). Stops as soon as the job is gone. Never throws.
  */
 function rotateFact($: EngineInterface, key: string, wait: number): void {
   $.clock.after(FACT_MS, () =>
@@ -713,7 +713,7 @@ function rotateFact($: EngineInterface, key: string, wait: number): void {
         }
         rotateFact($, key, wait)
       } catch {
-        // η αναμονή συνεχίζει με το fact που έχει
+        // the wait continues with the fact it has
       }
     })(),
   )
@@ -764,9 +764,9 @@ async function startWork(
   if (r.agentId !== undefined) {
     ours.add(r.agentId)
   }
-  // Χωρίς agentId στην απάντηση, η αναφορά βρίσκεται από την περιγραφή του agent (workFor).
+  // Without an agentId in the reply, the report is found from the agent's description (workFor).
   const key = r.agentId ?? `${PENDING}${req.id}`
-  // διαλέγεται εδώ και κάθε 30 δευτερόλεπτα (rotateFact), όχι στη ζωγραφική: το πάνελ ξαναζωγραφίζεται συχνά
+  // picked here and every 30 seconds (rotateFact), not at paint time: the panel repaints often
   const fact = await nextFact($)
   waits += 1
   const wait = waits
@@ -778,7 +778,7 @@ async function startWork(
 
 type Found = { key: string; id: string; kind: WorkKind | 'search' | 'check'; legacy: boolean }
 
-/** Ποια δουλειά περιμένει την αναφορά αυτού του agent· και ψάξιμο/έλεγχος της 0.3.0· undefined όταν δεν είναι δική μας. */
+/** Which job awaits this agent's report; also search/check from 0.3.0; undefined when it is not ours. */
 async function workFor($: EngineInterface, agentId: string): Promise<Found | undefined> {
   const work = await read($, workState)
   const direct = work[agentId]
@@ -798,17 +798,17 @@ async function workFor($: EngineInterface, agentId: string): Promise<Found | und
   if (pending !== undefined && isOursToo) {
     return { key: `${PENDING}${named}`, ...pending, legacy: false }
   }
-  // δική μας δουλειά που ξεχάστηκε (pruneWork ή νέα φόρτωση): η αναφορά πάει πάλι στο σημείο της
-  // στην περιγραφή, στη γλώσσα που ίσχυε όταν ξεκίνησε
+  // our own job that was forgotten (pruneWork or a new load): the report goes again to its point
+  // in the description, in the language in effect when it started
   const kind = KINDS.find(k => [TEXT.el, TEXT.en].some(x => agent.description.startsWith(x.describe[k])))
 
   return agent.spawnedBy === 'drilldown' && kind !== undefined ? { key: '', id: named, kind, legacy: false } : undefined
 }
 
 /**
- * Η αναφορά ενός agent του πάνελ γίνεται μήνυμα του σημείου, μαζί με το ⚠ της γραμμής ΣΥΜΦΩΝΙΑ. Αναφορά
- * που σταμάτησε ή ήρθε κενή δεν γράφεται: φαίνεται κόκκινη γραμμή. Επιστρέφει αν ήταν δική μας· μια δική
- * μας αναφορά δεν φτάνει ποτέ στο κύριο chat, ακόμη κι αν η εγγραφή αποτύχει.
+ * A panel agent's report becomes a message of the point, along with the ⚠ of the AGREEMENT line. A report
+ * that stopped or came back empty is not written: a red line shows. Returns whether it was ours; a report
+ * of ours never reaches the main chat, even if the write fails.
  */
 export async function takeReport($: EngineInterface, agentId: string, text: string, status: string): Promise<boolean> {
   let found: Found | undefined
@@ -833,7 +833,7 @@ export async function takeReport($: EngineInterface, agentId: string, text: stri
       return true
     }
     const agreement = agreementOf(text)
-    // χωρίς τη γραμμή ΣΥΜΦΩΝΙΑ η αναφορά δεν τελείωσε (ο agent σταμάτησε πριν τη γράψει, ή είναι σημείωμα του engine)
+    // without the AGREEMENT line the report did not finish (the agent stopped before writing it, or it is a note from the engine)
     if (!legacy && agreement === null) {
       await fail($, id, `${words.failed}: ${tx.notFinished}. ${words.retry}`)
       return true
@@ -856,7 +856,7 @@ export async function takeReport($: EngineInterface, agentId: string, text: stri
 
       return agreement.agrees ? rest : { ...rest, conflict: agreement.reason ?? tx.defaultReason }
     })
-    // το νέο μήνυμα ανοίγει μόνο του και το πάνελ κυλά στην αρχή του· αν φαίνεται άλλο σημείο, ανοίγει όταν ξαναπάς
+    // the new message opens by itself and the panel scrolls to its start; if another point is shown, it opens when you go back
     const last = ((await read($, threadsState))[id]?.turns.length ?? 0) - 1
     const add = (s: Record<string, string[]>) => ({ ...s, [id]: [...(s[id] ?? []).filter(k => k !== `item-${last}`), `item-${last}`] })
     if ((await read($, openState)) === id) {
@@ -873,8 +873,8 @@ export async function takeReport($: EngineInterface, agentId: string, text: stri
 }
 
 /**
- * Κλείνει το πάνελ και καθαρίζει το ανοιχτό σημείο. Η δική μας κλήση δεν περνά από το δικό μας hook
- * του `ui.close`· εκείνο πιάνει το Χ του Claude Code (κλείσιμο από τον χρήστη).
+ * Closes the panel and clears the open point. Our own call does not go through our own hook
+ * on `ui.close`; that hook catches Claude Code's X (closing by the user).
  */
 async function closePanel($: EngineInterface): Promise<void> {
   await update($, openState, () => null)
@@ -882,8 +882,8 @@ async function closePanel($: EngineInterface): Promise<void> {
 }
 
 /**
- * Ο τίτλος πάνω από κάθε μήνυμα: χωρίς αυτόν, μια αναφορά ψαξίματος μοιάζει με συνέχεια της εξήγησης. Σύντομος
- * (`short`, χωρίς «(από τα δεδομένα)») στη γραμμή του κλειστού μηνύματος, όπου μοιράζεται τη γραμμή με το κείμενο.
+ * The title above each message: without it, a search report looks like a continuation of the explanation. Short
+ * (`short`, without "(from the data)") on the closed message's line, where it shares the line with the text.
  */
 const turnLabel = (turn: Turn, tx: Texts, short = false): string =>
   turn.who === 'user'
@@ -901,10 +901,10 @@ const turnLabel = (turn: Turn, tx: Texts, short = false): string =>
           : tx.answer
 
 /**
- * Η γραμμή του agent του drilldown στη λίστα κάτω από το πεδίο: κρυφή. Όσο τρέχει, η λίστα θα μεγάλωνε και το chat
- * θα μίκραινε (και θα «πηδούσε» πάνω-κάτω)· την πρόοδο τη δείχνει ήδη το πάνελ. Ο agent μένει στο /tasks.
- * Τις πρώτες στιγμές το Claude Code δεν έχει πει ακόμα ποιο mod τον ξεκίνησε (λείπει το spawnedBy)· τότε τον
- * αναγνωρίζει το είδος του, που έχει το όνομα του mod μπροστά (drilldown:verifier).
+ * The drilldown agent's row in the list below the input field: hidden. While it runs, the list would grow and the chat
+ * would shrink (and "jump" up and down); the panel already shows the progress. The agent stays in /tasks.
+ * In the first moments Claude Code has not yet said which mod started it (spawnedBy is missing); then it is
+ * recognized by its type, which has the mod's name in front (drilldown:verifier).
  */
 export const withOwnRowHidden = <T extends { spawnedBy?: string | undefined; type: string; isHidden: boolean }>(props: T): T =>
   props.spawnedBy === 'drilldown' || props.type.startsWith('drilldown:') ? { ...props, isHidden: true } : props
@@ -915,8 +915,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const width = e.props.bodyColumns
   const { ui } = await read($, langState)
   const tx = TEXT[ui]
-  // κίτρινο κουτί DRILLDOWN, πρώτη γραμμή σε κάθε όψη (με ένα πάνελ ανοιχτό το Claude Code δεν ζωγραφίζει τον τίτλο του)·
-  // δίπλα του, όταν είναι ανοιχτό σημείο, «λεπτομέρειες για αυτό το σημείο»
+  // yellow DRILLDOWN box, first line in every view (with one panel open, Claude Code does not paint its title);
+  // next to it, when a point is open, "details on this point"
   const badge = (
     <Text key="badge" bold backgroundColor={BADGE_BACKGROUND} color={BADGE_TEXT}>
       {badgeText(DRILLDOWN_LABEL)}
@@ -931,10 +931,10 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
     ) : (
       badge
     )
-  // τελείες που κινούνται όπου υπάρχει Client (τερματικό, desktop)· αλλού σταθερό «…»
+  // dots that move where Client exists (terminal, desktop); elsewhere a fixed "…"
   const waiting = (key: string, text: string) =>
     'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
-  // Το κείμενο γεμίζει το πλάτος του πάνελ· σε όλο το παράθυρο ως FULL_COLUMNS. Το ίδιο πλάτος παίρνει και ο agent.
+  // The text fills the panel's width; in full window up to FULL_COLUMNS. The agent gets the same width.
   const column = e.props.placement === 'full' ? Math.min(width, FULL_COLUMNS) : width
   paneColumns = column
   const id = await read($, openState)
@@ -980,29 +980,29 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const title = point === undefined ? (t?.label ?? id) : `${point.path === '' ? '' : `${point.path} `}${plain(point.text)}`
   const crumb = t?.crumb.split(' › ').slice(0, -1).join(' › ') ?? ''
 
-  // «Μεγάλωσε / Μίκρυνε» όπου υπάρχει θέση «όλο το παράθυρο»: στο τερματικό και στο desktop app
+  // "Expand / Shrink" where a "full window" placement exists: in the terminal and in the desktop app
   const canResize = e.surface === 'terminal' || e.surface === 'desktop'
   const isFull = e.props.placement === 'full'
-  // Σε όλο το παράθυρο το πάνελ κρατά γκρι φόντο, για να μη μοιάζει με το κύριο chat. Το γκρι του πλαϊνού πάνελ δεν
-  // δίνεται στα mods· αυτό ακολουθεί σκούρο και ανοιχτό θέμα (#373737 / #f0f0f0, μετρημένο στο τερματικό, 7/12/2026).
+  // In full window the panel keeps a grey background, so it does not look like the main chat. The side panel's grey is not
+  // given to mods; this one follows dark and light themes (#373737 / #f0f0f0, measured in the terminal, 7/12/2026).
   const ground = isFull && e.surface === 'terminal' ? { backgroundColor: FULL_BACKGROUND } : {}
-  // Το κάτω μέρος: στο πλάι μένει πάντα στις τελευταίες γραμμές που φαίνονται· αλλού στο τέλος, όπως πριν.
+  // The bottom part: at the side it always stays on the last visible lines; elsewhere at the end, as before.
   const labels = [
     t?.conflict === undefined ? tx.send : tx.sendFix,
     tx.ok,
     ...(canResize ? [isFull ? tx.shrink : tx.expand] : []),
     tx.close,
   ]
-  // μόνο στο τερματικό: ο τρόπος δοκιμάστηκε εκεί· το desktop app μετρά και ζωγραφίζει αλλιώς. Σε όλο το παράθυρο το
-  // ίδιο με το πλάι.
+  // terminal only: the approach was tested there; the desktop app measures and paints differently. In full window the
+  // same as at the side.
   const docked = e.surface === 'terminal' && (e.props.placement === 'dock' || e.props.placement === 'full')
-  // Το πάνελ φτάνει πάντα ως το κάτω άκρο του παραθύρου: όταν το κείμενο μικραίνει, το Claude Code δεν χρειάζεται να
-  // μετακινήσει το παράθυρο (το κάνει χωρίς να ξαναζωγραφίσει, και το κάτω μέρος θα χανόταν).
+  // The panel always reaches the bottom edge of the window: when the text shrinks, Claude Code does not need to
+  // move the window (it does so without repainting, and the bottom part would be lost).
   const at = Math.max(0, e.props.scroll.offset)
   const { bodyRows } = e.props.scroll
   const rows = footerRows(labels, width)
   const input = <Input key="q" placeholder={tx.placeholder} onSubmit={value => ask($, id, value)} />
-  // απόσταση μόνο οριζόντια: το `gap` έβαζε και 2 κενές γραμμές ανάμεσα σε γραμμές κουμπιών
+  // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
       <Button key="send" onPress={() => sendToMain($, id)}>
@@ -1024,8 +1024,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
     </Box>
   )
 
-  // Μια απάντηση του AI ώστε να χωρά στο πάνελ: πίνακας πιο φαρδύς από το πάνελ γίνεται κάρτες
-  // (μία ανά γραμμή, «στήλη: τιμή»), διάγραμμα πιο φαρδύ δεν αναδιπλώνεται αλλά κόβεται δεξιά.
+  // An AI answer made to fit the panel: a table wider than the panel becomes cards
+  // (one per row, "column: value"), a wider diagram does not wrap but is cut on the right.
   const answer = (text: string, base: string, room = column) =>
     splitMarkdown(text).flatMap((part, j) => {
       const key = `${base}-${j}`
@@ -1047,12 +1047,12 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
         ]
       }
 
-      // οι γραμμές που έσπασε το AI ενώνονται, ώστε το κείμενο να γεμίζει το πλάτος του πάνελ
+      // the lines the AI broke are joined, so that the text fills the panel's width
       return [<Markdown key={key} text={reflow(part.text)} />]
     })
 
-  // Τα μηνύματα σε στοιχεία που ανοιγοκλείνουν: κλειστό, μία γραμμή με την ετικέτα, πόσα ✗ και ○ έχει, και την πρώτη
-  // πρόταση· ανοιχτό, η ετυμηγορία, το κείμενο ως την πρώτη ενότητα, και οι ενότητες (κι αυτές ανοιγοκλείνουν).
+  // The messages as items that open and close: closed, one line with the label, how many ✗ and ○ it has, and the first
+  // sentence; open, the verdict, the text up to the first section, and the sections (these open and close too).
   const turns = t?.turns ?? []
   const opened = new Set((await read($, foldsState))[id] ?? [])
   const countsOf = (...texts: string[]): string => {
@@ -1063,14 +1063,14 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       found.reduce((n, p) => n + p.missing, 0),
     )
   }
-  // σε όλη την απάντηση: το κείμενο ως την πρώτη ενότητα και οι ενότητες, χωρίς τις «Πηγές» (εκεί ο agent ξαναγράφει τα
-  // ίδια ευρήματα) και χωρίς τη γραμμή ΣΥΜΦΩΝΙΑ
+  // over the whole answer: the text up to the first section and the sections, without "Sources" (there the agent rewrites the
+  // same findings) and without the AGREEMENT line
   const answerCounts = (text: string): string => {
     const { intro, sections } = sectionsOf(text)
 
     return countsOf(intro, ...sections.filter(s => !isSourcesTitle(s.title)).map(s => s.body))
   }
-  // η πρώτη πρόταση από το ισιωμένο κείμενο: μια πρόταση που το AI έσπασε σε γραμμές φαίνεται ολόκληρη
+  // the first sentence from the flattened text: a sentence the AI broke into lines shows whole
   const firstOf = (text: string, max: number): string => firstLine(reflow(text), max)
   const lineOf = (isOpen: boolean, turn: Turn, counts: string, take: (text: string, max: number) => string): string => {
     if (isOpen) {
@@ -1080,7 +1080,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
 
     return `${prefix}${take(turn.text, Math.max(10, column - prefix.length))}`
   }
-  // η γραμμή ΣΥΜΦΩΝΙΑ ως απλή φράση, πρώτη στο ανοιχτό μήνυμα, στη γλώσσα του πάνελ
+  // the AGREEMENT line as a plain phrase, first in the open message, in the panel's language
   const verdictOf = (agreement: string | null) => {
     if (agreement === null) {
       return []
@@ -1140,7 +1140,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
     const reply = head.who === 'user' && last > first ? turns[last] : undefined
     const key = `item-${last}`
     const isOpen = opened.has(key)
-    // η γραμμή έχει το κλειδί `label-<last>`: εκεί κυλά το πάνελ όταν έρχεται νέο μήνυμα
+    // the line has the key `label-<last>`: the panel scrolls there when a new message arrives
     const line = (
       <Button key={`label-${last}`} plain onPress={() => toggleFold($, id, key)}>
         {head.who === 'user' ? lineOf(isOpen, head, '', questionLine) : lineOf(isOpen, head, answerCounts(head.text), firstOf)}
@@ -1191,8 +1191,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       {docked
         ? [
             <Box key="room" height={rows} />,
-            // Αιωρούμενο στις τελευταίες γραμμές που φαίνονται: σε κάθε κύλιση το πάνελ ξαναζωγραφίζεται με τη νέα θέση.
-            // Τα κενά από πίσω κρύβουν το κείμενο που κυλά από κάτω του.
+            // Floating on the last visible lines: on every scroll the panel repaints with the new position.
+            // The spaces behind it hide the text that scrolls beneath it.
             <Box key="footer" position="absolute" top={at + bodyRows - rows} left={0} width={width} height={rows} flexDirection="column" {...ground}>
               <Box key="blank" position="absolute" top={0} left={0} flexDirection="column">
                 {Array.from({ length: rows }, () => (

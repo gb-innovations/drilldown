@@ -1,4 +1,4 @@
-// Ο φάκελος μιας συζήτησης στον δίσκο: outline.md με όλες τις εκδόσεις, και ένα αρχείο ανά σημείο.
+// A conversation's folder on disk: outline.md with all the versions, and one file per point.
 import type { EngineInterface } from 'claude-code'
 
 import type { Outline, PointThread, Turn } from '../types'
@@ -35,7 +35,7 @@ const headOf = (t: Turn): string =>
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
-/** Τοπική ημερομηνία `YYYY-MM-DD` και ώρα `HH:MM` από χιλιοστά. */
+/** Local date `YYYY-MM-DD` and time `HH:MM` from milliseconds. */
 export const dateTime = (ms: number): { date: string; time: string } => {
   const d = new Date(ms)
 
@@ -45,18 +45,18 @@ export const dateTime = (ms: number): { date: string; time: string } => {
   }
 }
 
-/** `$HOME/.claude/drilldown/<όνομα του φακέλου του project>` */
+/** `$HOME/.claude/drilldown/<name of the project's folder>` */
 export async function projectDir($: EngineInterface): Promise<string> {
   const home = await $.env.get('HOME')
   if (home === undefined || home === '') {
-    throw new Error('δεν βρέθηκε το HOME')
+    throw new Error('HOME not found')
   }
   const root = (await $.session.root()).replace(/\/+$/, '')
 
   return `${home}/.claude/drilldown/${root.slice(root.lastIndexOf('/') + 1)}`
 }
 
-/** Προσθέτει μία έκδοση στο `outline.md` του φακέλου. */
+/** Adds one version to the folder's `outline.md`. */
 export async function appendVersion($: EngineInterface, folder: string, outline: Outline, sessionId: string): Promise<void> {
   const file = `${await projectDir($)}/${folder}/outline.md`
   const before = (await $.fs.exists(file)) ? await $.fs.read(file) : `# ${outline.title}\n`
@@ -66,7 +66,7 @@ export async function appendVersion($: EngineInterface, folder: string, outline:
   await $.fs.write(file, `${before.trimEnd()}\n${entry}`)
 }
 
-/** Η τελευταία έκδοση που γράφτηκε στον φάκελο, και από ποιο session. */
+/** The last version written to the folder, and from which session. */
 export async function latestVersion($: EngineInterface, folder: string): Promise<{ version: number; sessionId: string } | null> {
   const file = `${await projectDir($)}/${folder}/outline.md`
   if (!(await $.fs.exists(file))) {
@@ -91,7 +91,7 @@ export const parseThread = (text: string, file: string): PointThread => {
   const lines = text.split('\n')
   const head = POINT_HEAD.exec(lines[0] ?? '')
   if (head === null) {
-    throw new Error(`${file}: δεν είναι αρχείο σημείου`)
+    throw new Error(`${file}: not a point file`)
   }
   const [, id = '', path = '', flag = 'none', sent, seen, conflict] = head
   const turns: Turn[] = []
@@ -112,7 +112,7 @@ export const parseThread = (text: string, file: string): PointThread => {
   }
 
   const kept = turns.map(t => ({ ...t, text: t.text.replace(/\n+$/, '') }))
-  // ο λόγος του ⚠ δεν γράφεται στην κεφαλή: βγαίνει από το τελευταίο μήνυμα του AI που διαφωνεί
+  // the reason for the ⚠ is not written in the header: it comes from the last AI message that disagrees
   const reason = [...kept]
     .reverse()
     .filter(t => t.who === 'ai')
@@ -133,7 +133,7 @@ export const parseThread = (text: string, file: string): PointThread => {
   }
 }
 
-/** Όλα τα σημεία του φακέλου, με κλειδί το σταθερό τους όνομα. */
+/** All the points of the folder, keyed by their stable name. */
 export async function readThreads($: EngineInterface, folder: string): Promise<Record<string, PointThread>> {
   const dir = `${await projectDir($)}/${folder}`
   if (!(await $.fs.exists(dir))) {
@@ -148,14 +148,14 @@ export async function readThreads($: EngineInterface, folder: string): Promise<R
       const t = parseThread(await $.fs.read(`${dir}/${entry.name}`), entry.name)
       threads[t.id] = t
     } catch {
-      // ένα αρχείο που δεν διαβάζεται δεν σταματά τα υπόλοιπα
+      // a file that cannot be read does not stop the rest
     }
   }
 
   return threads
 }
 
-/** Γράφει το αρχείο του σημείου και επιστρέφει την πλήρη διαδρομή του. */
+/** Writes the point's file and returns its full path. */
 export async function writeThread($: EngineInterface, folder: string, t: PointThread): Promise<string> {
   const path = `${await projectDir($)}/${folder}/${t.file === '' ? pointFile(t.path, t.id) : t.file}`
   await $.fs.write(path, formatThread(t))
@@ -163,7 +163,7 @@ export async function writeThread($: EngineInterface, folder: string, t: PointTh
   return path
 }
 
-/** Αντιγράφει όλα τα αρχεία ενός φακέλου σε άλλον (κανόνας fork). */
+/** Copies all the files of one folder into another (fork rule). */
 export async function copyFolder($: EngineInterface, from: string, to: string): Promise<void> {
   const base = await projectDir($)
   for (const entry of await $.fs.list(`${base}/${from}`)) {
@@ -174,8 +174,8 @@ export async function copyFolder($: EngineInterface, from: string, to: string): 
 }
 
 /**
- * Τα σημεία από τον δίσκο, εκτός από όσα η μνήμη έχει με περισσότερα μηνύματα (μια εγγραφή που δεν έχει
- * τελειώσει ακόμα). Ό,τι υπάρχει μόνο στη μνήμη μένει έξω: μπορεί να είναι άλλου φακέλου (fork).
+ * The points from disk, except those that memory has with more messages (a write that has not
+ * finished yet). Whatever exists only in memory stays out: it may belong to another folder (fork).
  */
 export const mergeThreads = (disk: Record<string, PointThread>, memory: Record<string, PointThread>): Record<string, PointThread> =>
   Object.fromEntries(
