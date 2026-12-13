@@ -9,7 +9,7 @@ import { latin, pointFile } from './names'
 import { plainCell, reflow, splitMarkdown, tableWidth } from './fit'
 import { agreementOf } from './agreement'
 import { FACTS, FACTS_EN } from './facts'
-import { footerRows, textRows } from './footer'
+import { FIELD_ROWS, footerRows, textRows } from './footer'
 import { TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
 import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL, markPieces, marksFor, markText } from './marks'
@@ -1153,8 +1153,11 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // move the window (it does so without repainting, and the bottom part would be lost).
   const at = Math.max(0, e.props.scroll.offset)
   const { bodyRows } = e.props.scroll
-  const rows = footerRows(labels, width)
-  const input = <Input key="q" placeholder={tx.placeholder} value={unsent} onSubmit={value => ask($, id, value)} />
+  // where the bottom part floats it has a fixed height: a field of one line would wrap past it and hide its end, so
+  // there the field is 3 lines tall and a longer text scrolls inside it
+  const rows = docked ? footerRows(labels, width, FIELD_ROWS) : footerRows(labels, width)
+  const field = docked ? { rows: FIELD_ROWS } : {}
+  const input = <Input key="q" placeholder={tx.placeholder} value={unsent} onSubmit={value => ask($, id, value)} {...field} />
   // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">

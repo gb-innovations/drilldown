@@ -11,6 +11,11 @@ test('buttonRows: "[ label ]" with 2 spaces between, a new line when it does not
   expect(footerRows(L, 60)).toBe(4)
 })
 
+test('footerRows: divider, the field\'s lines and the lines of the buttons', () => {
+  expect(footerRows(L, 60, 3)).toBe(6)
+  expect(footerRows(L, 80, 3)).toBe(5)
+})
+
 test('buttonRows: a button wider than the panel gets its own line', () => {
   expect(buttonRows(['α'.repeat(50), 'β'], 30)).toBe(2)
 })
