@@ -61,13 +61,13 @@ declare module 'claude-code' {
       lang: { name: string; ui: 'el' | 'en' }
       /** failure message of the panel's AI, for the point `id` */
       failure: { id: string; text: string } | null
-      /** agentId (or `pending:<point>`) → the panel's work in the background: an explanation or an answer for a point */
       /** point → which items and sections are open in the panel */
       folds: Record<string, string[]>
       /** point → items that arrived while the panel showed another point */
       fresh: Record<string, string[]>
       /** point → the question the panel did not take: drawn again in its field */
       unsent: Record<string, string>
+      /** agentId (or `pending:<point>`) → the panel's work in the background: an explanation or an answer for a point */
       work: Record<
         string,
         {
@@ -77,6 +77,8 @@ declare module 'claude-code' {
           fact?: number
           /** the number of this wait: changing the fact every minute goes on only for the same wait */
           wait?: number
+          /** when the panel started it, in milliseconds since the epoch: the time on the wait's line */
+          started?: number
         }
       >
     }

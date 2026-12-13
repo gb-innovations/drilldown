@@ -24,7 +24,7 @@ In a long session, every "is that right?" or "why?" goes into the main chat: the
 - **Run `/outline` again later.** Points keep their discussions, and new, changed and fixed points are marked. Findings from the panel are used to correct the next outline.
 - **Everything is saved** as Markdown, one file per point, under `~/.claude/drilldown/<project>/<outline>/`.
 
-While a check runs, the panel shows a fact about ancient Rome, a new one every 30 seconds. There are 50 facts, each with its ancient source.
+While a check runs, the panel shows how long it has been running, the tokens it has used and how many times it has used a tool, and a fact about ancient Rome, a new one every 30 seconds. There are 50 facts, each with its ancient source.
 
 ## Install
 

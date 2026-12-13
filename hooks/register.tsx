@@ -7,7 +7,8 @@ import { hasFreshFindings, hasNewSince, isCompacted, lastOutline, markNew, names
 import { folderName, freeName } from './names'
 import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
-import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, withOwnRowHidden } from './panel'
+import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, PANE, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, waitLine, withOwnRowHidden } from './panel'
+import { countUse } from './progress'
 import { outlinePrompt, panelFindings, type Prompted } from './prompts'
 import { refreshLang, TEXT, type Lang } from './i18n'
 import { createLiveMemory, liveStream } from './live'
@@ -361,6 +362,26 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: 'drilldown' }, async ($, e) => renderPanel($, e))
+
+  // The wait's line asks for its numbers once a second: only that line is redrawn, not the panel. Nothing to show: no change.
+  on('ui.message', async ($, e, next) => {
+    if (e.component !== 'Pane' || e.requestId !== PANE || e.element !== 'meter') {
+      return next(e)
+    }
+    const text = await waitLine($)
+
+    return text === null ? {} : { props: { text } }
+  }).catch(() => ({}))
+
+  // Counts every subagent's tool calls for the wait's line (only the panel's agent's count is shown). Synchronous and
+  // never throws, so the call goes on once, as it came.
+  on('tool.call', ($, e, next) => {
+    if (e.agentId !== undefined) {
+      countUse(e.agentId)
+    }
+
+    return next(e)
+  })
 
   // No row for our own agent below the input field, so that the chat does not change height while the panel checks.
   on('ui.render', { component: 'AgentRow' }, async ($, e, next) => next({ ...e, props: withOwnRowHidden(e.props) }))

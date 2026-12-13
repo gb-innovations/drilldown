@@ -1,4 +1,4 @@
-// "writing", "Searching the data" with moving dots. The timer runs in the element itself,
+// "writing" with moving dots (the check's wait has numbers instead: meter.tsx). The timer runs in the element itself,
 // so the panel is not redrawn at every step.
 import type { ClientSurface, RenderElement } from 'claude-code'
 

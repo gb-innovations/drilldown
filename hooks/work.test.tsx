@@ -100,7 +100,7 @@ test('click: one drilldown:verifier agent, no model.fork; while it waits, "Searc
   expect(spawns[0]?.description.startsWith('drilldown: εξήγηση για')).toBe(true)
   expect(spawns[0]?.prompt).toContain('✓ if confirmed')
   expect(world.forks).toBe(0)
-  expect((await panel.find({ type: 'Text', text: /^Ψάχνω και ελέγχω/, in: 'dots-work' }))?.text.trimEnd()).toBe('Ψάχνω και ελέγχω')
+  expect((await panel.find({ type: 'Text', in: 'meter' }))?.text).toBe('Ψάχνω και ελέγχω · 0:00 · 0 tokens · 0 χρήσεις εργαλείων')
 
   expect(await $.agent.report(reportOf(0, 'Εξήγηση.\nΣΥΜΦΩΝΙΑ: ναι'))).toEqual({ consumed: 'drilldown' })
   expect(world.disk.get(FILE)).toContain('### AI · εξήγηση από τα δεδομένα')
@@ -896,7 +896,7 @@ test('panel in English: title, buttons, field, wait', async ($, on) => {
   expect((await panel.find({ type: 'Button', key: 'ok' }))?.text).toBe('OK, no change needed')
   expect((await panel.find({ type: 'Button', key: 'close' }))?.text).toBe('Close')
   expect((await panel.find({ type: 'Input', key: 'q' }))?.props.placeholder).toBe('write a comment or question…')
-  expect(await panel.find({ type: 'Text', text: /^Searching and checking/, in: 'dots-work' })).toBeDefined()
+  expect((await panel.find({ type: 'Text', in: 'meter' }))?.text).toBe('Searching and checking · 0:00 · 0 tokens · 0 tool uses')
   expect(await panel.find({ type: 'Text', text: 'While you wait, a fact about ancient Rome:' })).toBeDefined()
 })
 

@@ -288,22 +288,6 @@ test('every panel message shows above it what it is', async ($, on) => {
   expect(labels).toEqual(['▸ Εξήγηση: Μετρά τη θέση σε κάθε frame.', '▸ Ψάξιμο στα δεδομένα: analyze.py', '▸ Εσύ: γιατί;'])
 })
 
-test('while it checks, the dots of "Searching and checking" move', async ($, on) => {
-  mock.clock(on, { now: NOW })
-  setup(on)
-  agents(on)
-  await $.session.start(start)
-  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
-
-  const panel = await $.ui.mount(pane)
-  const first = (await panel.find({ type: 'Text', text: /^Ψάχνω και ελέγχω/, in: 'dots-work' }))?.text
-  await panel.advance(400)
-  const next = (await panel.find({ type: 'Text', text: /^Ψάχνω και ελέγχω/, in: 'dots-work' }))?.text
-
-  expect(first?.trimEnd()).toBe('Ψάχνω και ελέγχω')
-  expect(next?.trimEnd()).toBe('Ψάχνω και ελέγχω.')
-})
-
 const textOf = (n: unknown): string => (typeof n === 'string' ? n : (asNode(n).children ?? []).map(textOf).join(''))
 
 test('the panel starts with a yellow " DRILLDOWN " box and "details on this point" in Greek, above the path; also in full window', async ($, on) => {

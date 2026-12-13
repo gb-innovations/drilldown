@@ -66,18 +66,35 @@ export type Spawned = { description: string; prompt: string; subagentType: unkno
 export const agents = (on: On) => {
   const spawns: Spawned[] = []
   const ended = new Set<number>()
+  /** Agent number → the tokens Claude Code reports for it (absent until set, as before the first reading). */
+  const tokenCounts = new Map<number, number>()
+  let isListDown = false
   on('agent.spawn', (_, e) => {
     const raw = e as unknown as Record<string, unknown>
     spawns.push({ description: e.description, prompt: e.prompt, subagentType: raw.subagent_type ?? e.subagentType, isBackground: raw.run_in_background })
 
     return { model: 'test' }
   })
-  on('agent.list', () => ({
-    value: spawns.map(
-      (s, i) =>
-        ({ id: `ag-${i}`, description: s.description, type: String(s.subagentType), status: ended.has(i) ? 'killed' : 'running', kind: 'local_agent', spawnedBy: 'drilldown' }) as unknown as AgentInfo,
-    ),
-  }))
+  on('agent.list', () => {
+    if (isListDown) {
+      throw new Error('list down')
+    }
+
+    return {
+      value: spawns.map(
+        (s, i) =>
+          ({
+            id: `ag-${i}`,
+            description: s.description,
+            type: String(s.subagentType),
+            status: ended.has(i) ? 'killed' : 'running',
+            kind: 'local_agent',
+            spawnedBy: 'drilldown',
+            ...(tokenCounts.has(i) ? { tokenCount: tokenCounts.get(i) } : {}),
+          }) as unknown as AgentInfo,
+      ),
+    }
+  })
   on('agent.report', (_, e) => ({ text: e.text }))
   const reportOf = (i: number, text: string, status: 'completed' | 'failed' | 'stopped' = 'completed'): AgentReportInput => ({
     agentId: `ag-${i}`,
@@ -92,7 +109,16 @@ export const agents = (on: On) => {
     ended.add(i)
   }
 
-  return { spawns, reportOf, end }
+  /** Claude Code's token count for agent `i` from now on. */
+  const tokens = (i: number, n: number): void => {
+    tokenCounts.set(i, n)
+  }
+  /** While true, `$.agent.list()` fails. */
+  const failList = (isDown: boolean): void => {
+    isListDown = isDown
+  }
+
+  return { spawns, reportOf, end, tokens, failList }
 }
 
 /** Registering the panel's agent type succeeds (without it, the panel falls back to general-purpose). */

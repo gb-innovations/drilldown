@@ -13,6 +13,7 @@ import { footerRows, textRows } from './footer'
 import { TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
 import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL } from './marks'
+import { forgetUses, progressLine, usesOf, WORST } from './progress'
 import { conclusionPrompt, verifiedPrompt, VERIFIER_PROMPT, type Prompted } from './prompts'
 import { mergeThreads, projectDir, readThreads, writeThread } from './storage'
 
@@ -89,7 +90,9 @@ const failureState = atom({ plugin: 'drilldown', key: 'failure' } as const, null
 const foldsState = atom({ plugin: 'drilldown', key: 'folds' } as const, {} as Record<string, string[]>)
 /** Point → items that arrived while the panel showed another point: they open when you go back to it. */
 const freshState = atom({ plugin: 'drilldown', key: 'fresh' } as const, {} as Record<string, string[]>)
-const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, { id: string; kind: WorkKind; fact?: number; wait?: number }>)
+/** One job of the panel's work; `started`: when the panel started it, in milliseconds since the epoch. */
+type Job = { id: string; kind: WorkKind; fact?: number; wait?: number; started?: number }
+const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, Job>)
 /** Point → the question the panel did not take: drawn again in its field, so the user does not type it again. */
 const unsentState = atom({ plugin: 'drilldown', key: 'unsent' } as const, {} as Record<string, string>)
 
@@ -496,6 +499,44 @@ async function pruneWork($: EngineInterface): Promise<void> {
     .map(([key]) => key)
   if (gone.length > 0) {
     await update($, workState, s => Object.fromEntries(Object.entries(s).filter(([key]) => !gone.includes(key))))
+    gone.filter(key => !key.startsWith(PENDING)).forEach(forgetUses)
+  }
+}
+
+/**
+ * The wait's line for one job: time since the panel started it, Claude Code's tokens for its agent, its tool uses
+ * (design 2026-12-13-drilldown-wait-meter-design.md). Null when the numbers cannot be read; never throws: the check
+ * does not depend on it.
+ */
+async function lineFor($: EngineInterface, key: string, job: Job, tx: Texts): Promise<string | null> {
+  try {
+    const list = await $.agent.list()
+    const agent = key.startsWith(PENDING)
+      ? list.findLast(a => a.description.startsWith('drilldown: ') && a.description.endsWith(`[${job.id}]`) && !ENDED.has(a.status))
+      : list.find(a => a.id === key)
+    const agentId = key.startsWith(PENDING) ? agent?.id : key
+    const now = await $.clock.now()
+    const since = job.started ?? agent?.startTime ?? now
+    const tokens = typeof agent?.tokenCount === 'number' ? agent.tokenCount : 0
+
+    return progressLine(tx, { seconds: (now - since) / 1000, tokens, uses: agentId === undefined ? 0 : usesOf(agentId) })
+  } catch {
+    return null
+  }
+}
+
+/** The wait's line for the point the panel shows, which the line asks for once a second; null when nothing waits there. */
+export async function waitLine($: EngineInterface): Promise<string | null> {
+  try {
+    const id = await read($, openState)
+    const entry = Object.entries(await read($, workState)).find(([, w]) => w.id === id)
+    if (id === null || entry === undefined) {
+      return null
+    }
+
+    return await lineFor($, entry[0], entry[1], await textsOf($))
+  } catch {
+    return null
   }
 }
 
@@ -847,11 +888,13 @@ async function startWork(
   }
   // Without an agentId in the reply, the report is found from the agent's description (workFor).
   const key = r.agentId ?? `${PENDING}${req.id}`
+  // the wait's time counts from here; without a clock, from the agent's own start (lineFor)
+  const started = await $.clock.now().catch(() => undefined)
   // picked here and every 30 seconds (rotateFact), not at paint time: the panel repaints often
   const fact = await nextFact($)
   waits += 1
   const wait = waits
-  await update($, workState, s => ({ ...s, [key]: { id: req.id, kind: req.kind, fact, wait } }))
+  await update($, workState, s => ({ ...s, [key]: { id: req.id, kind: req.kind, fact, wait, ...(started === undefined ? {} : { started }) } }))
   rotateFact($, key, wait)
 
   return true
@@ -906,6 +949,7 @@ export async function takeReport($: EngineInterface, agentId: string, text: stri
   const words = kind === 'explain' || kind === 'answer' ? { failed: tx.failed[kind], retry: tx.retry[kind] } : { failed: tx.failed.report, retry: tx.retry.report }
   try {
     ours.delete(agentId)
+    forgetUses(agentId)
     if (!legacy) {
       await update($, workState, s => Object.fromEntries(Object.entries(s).filter(([k]) => k !== agentId && k !== key)))
     }
@@ -1012,12 +1056,29 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
     ) : (
       badge
     )
-  // dots that move where Client exists (terminal, desktop); elsewhere a fixed "…"
+  // A Client is drawn only in the terminal and the desktop app: VS Code and mobile have the element in their table but
+  // draw nothing for it (an empty Box), so there the plain text stands in.
+  const drawsClient = e.surface === 'terminal' || e.surface === 'desktop'
+  // dots that move where Client is drawn; elsewhere a fixed "…"
   const waiting = (key: string, text: string) =>
-    'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
+    drawsClient && 'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
   // The text fills the panel's width; in full window up to FULL_COLUMNS. The agent gets the same width.
   const column = e.props.placement === 'full' ? Math.min(width, FULL_COLUMNS) : width
   paneColumns = column
+  // The wait's line, always as tall as its longest form, so that the fact below it does not move. Where Client exists it
+  // asks for fresh numbers every second (meter.tsx); elsewhere the numbers are those of this render.
+  const meter = async (key: string, job: Job) => {
+    const text = (await lineFor($, key, job, tx)) ?? tx.searching
+    const rows = textRows(progressLine(tx, WORST), column)
+
+    return drawsClient && 'Client' in elements ? (
+      <elements.Client key="meter" module="./meter.tsx" props={{ text }} width="100%" height={rows} />
+    ) : (
+      <Box key="meter" minHeight={rows}>
+        <Text dimColor>{text}</Text>
+      </Box>
+    )
+  }
   const id = await read($, openState)
   if (id === null) {
     return (
@@ -1056,7 +1117,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   }
   const isBusy = (await read($, busyState)) === id
   const failure = await read($, failureState)
-  const job = Object.values(await read($, workState)).find(w => w.id === id)
+  const work = Object.entries(await read($, workState)).find(([, w]) => w.id === id)
+  const job = work?.[1]
   const unsent = (await read($, unsentState))[id] ?? ''
   const isWorking = job !== undefined
   const title = point === undefined ? (t?.label ?? id) : `${point.path === '' ? '' : `${point.path} `}${plain(point.text)}`
@@ -1261,7 +1323,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
         {t?.conflict === undefined ? [] : [<Text color="warning">{tx.disagree(isDefaultReason(t.conflict) ? tx.defaultReason : t.conflict)}</Text>]}
         {itemsOf(turns).flatMap((item, n) => [...(n === 0 ? [] : [<Text> </Text>]), ...drawItem(item)])}
         {isBusy ? [waiting('dots', tx.writing)] : []}
-        {isWorking ? [waiting('dots-work', tx.searching)] : []}
+        {work === undefined ? [] : [await meter(work[0], work[1])]}
         {job?.fact === undefined
           ? []
           : [
