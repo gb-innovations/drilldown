@@ -3,7 +3,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Outline, PointThread } from '../types'
-import { hasFreshFindings, hasNewSince, isCompacted, lastOutline, markNew, sentIds } from './history'
+import { hasFreshFindings, hasNewSince, isCompacted, lastOutline, markNew, namesFile, sentIds } from './history'
 import { folderName, freeName } from './names'
 import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
@@ -59,6 +59,33 @@ async function loadState($: EngineInterface): Promise<void> {
   await update($, threadsState, () => threads)
   await refreshSent($)
 }
+
+/**
+ * A message the user sent reached the main chat: the points it names (by their file, as "Send" writes it) and that
+ * still have a `⚑` are closed. This happens here and not when "Send" fills the field, because the user may still
+ * discard that text. A point marked "OK" keeps its flag, so its ✓ survives a rewind of the message.
+ */
+async function closeSent($: EngineInterface, said: string): Promise<void> {
+  // in memory first: most messages name no point, and then the transcript is not read
+  const named = Object.values(await read($, threadsState)).filter(t => t.flag === 'draft' && namesFile(said, t))
+  if (named.length === 0) {
+    return
+  }
+  const folder = lastOutline(await $.session.messages())?.folder ?? null
+  if (folder === null) {
+    return
+  }
+  for (const t of named) {
+    await changeThread($, folder, t.id, current => (current && current.flag === 'draft' ? { ...current, flag: 'none' } : current))
+  }
+}
+
+/** The text of a row's text blocks. */
+const saidIn = (content: readonly { type: string; text?: unknown }[]): string =>
+  content
+    .map(textOf)
+    .filter(text => text !== null)
+    .join('\n')
 
 /**
  * Recomputes which points were sent (one of the two sources of the ✓). Whatever is in the history is marked `sent` in the point's file.
@@ -235,7 +262,22 @@ export const register: Register = on => {
 
   on('session.append', { door: 'prompt' }, async ($, e, next) => {
     const kept = await next(e)
+    // only what the person typed in the main chat (`isMeta`: a notification or another session's message)
+    if (e.agentId === undefined && e.message.isMeta !== true) {
+      await closeSent($, saidIn(e.message.content))
+    }
     await refreshSent($)
+
+    return kept
+  }).catch(($, e, next) => next(e))
+
+  // A prompt typed while the main chat works reaches it as an attachment, delivered into the running turn. The door
+  // `queue` is not used: a queued prompt can still be pulled back and discarded.
+  on('session.append', { door: 'attachment' }, async ($, e, next) => {
+    const kept = await next(e)
+    if (e.agentId === undefined && e.message.name === 'queued_command') {
+      await closeSent($, saidIn(e.message.content))
+    }
 
     return kept
   }).catch(($, e, next) => next(e))

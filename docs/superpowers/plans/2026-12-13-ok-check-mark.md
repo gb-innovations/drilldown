@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The outline's `✓` shows for a point that was sent to the main chat or marked "OK", and goes away when a new question is asked about it.
+**Goal:** The outline's `✓` shows for a point that was sent to the main chat or marked "OK", and goes away when a new question is asked about it; "Send" closes a point only when its message reaches the chat (Task 2).
 
 **Architecture:** One rule in `marksFor` (`hooks/marks.ts`): done = flag is not `draft` and (sent or (flag `ok` and no `conflict`)). The flag already moves the right way (`ask` → `draft`, `markOk` → `ok`, `sendToMain` → `none`), so nothing stored changes.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Every file in English (code comments, test names, plan). Greek UI texts and Greek test data stay.
-- Do not touch `hooks/panel.tsx`, `hooks/work.test.tsx`, `types/index.d.ts`: the main checkout is changing them for another feature.
+- Task 1 does not touch `hooks/panel.tsx`; Task 2 removes one statement there and nothing else (the `wait-meter` work may change the same file).
 - Checks before the commit: `claude plugin test .`, `claude plugin validate .`, `tsc -p <job tmp>/tc/tsconfig.json` (include: the engine's `claude-code.d.ts`, `hooks/`, `types/`).
 - No version bump, no push.
 
@@ -89,3 +89,49 @@
   ```bash
   git commit -m "✓ means closed: also after OK, gone after a new question"
   ```
+
+---
+
+### Task 2: "Send" closes the point when the message arrives
+
+Spec section: "Part 2". Starts from the branch with Task 1 committed, on `main` 931801d. Test count before: 272.
+
+**Files:**
+- Modify: `hooks/history.ts` (`sentIds`, lines 27-34)
+- Modify: `hooks/register.tsx` (new `closeSent` next to `refreshSent`; the `session.append` `{ door: 'prompt' }` hook)
+- Modify: `hooks/panel.tsx` (`sendToMain`: delete the `changeThread(… flag: 'none' …)` statement after `$.prompt.fill`; nothing else)
+- Test: `hooks/send-search.test.tsx`, `hooks/history.test.tsx`
+
+**Interfaces:**
+- Produces in `hooks/history.ts`: `export const namesFile = (text: string, t: PointThread): boolean` — `t.file !== ''` and `text` contains `/${t.file}`; `sentIds` uses it (same result as today).
+- Produces in `hooks/register.tsx` (module-private): `async function closeSent($: EngineInterface, said: string): Promise<void>` — the threads in `threadsState` with `t.flag === 'draft'` and `namesFile(said, t)`; return at once when none; else `folder` from `lastOutline(await $.session.messages())` (nothing when null) and for each `changeThread($, folder, t.id, current => current && current.flag === 'draft' ? { ...current, flag: 'none' } : current)`.
+- The `door: 'prompt'` hook: after `next(e)`, when `e.agentId === undefined` and `e.message.isMeta !== true`, `await closeSent($, <the text blocks of e.message.content joined by '\n'>)` (reuse the module's `textOf`), then `refreshSent($)` as today.
+- New hook `on('session.append', { door: 'attachment' }, …)`: `const kept = await next(e)`; when `e.agentId === undefined` and `e.message.name === 'queued_command'`, `await closeSent($, <text blocks joined>)`; return `kept`; `.catch(($, e, next) => next(e))` like the other hooks.
+
+- [x] **Step 1: Write the failing tests**
+
+  `hooks/send-search.test.tsx`, new helper: `const arrived = (text: string) => ({ message: { type: 'user' as const, role: 'user' as const, content: [{ type: 'text' as const, text }] }, door: 'prompt' as const, origin: { kind: 'composer' as const }, uuid: 'row-u' })`. A message "arrives" by `world.messages.push(user(text))` then `await $.session.append(arrived(text))`.
+  - Change the last line of `'"Send" fills the input field, does not send'` to `.flag).toBe('draft')`.
+  A message typed while the chat works: `queued = (text: string) => ({ message: { type: 'attachment' as const, name: 'queued_command', content: [{ type: 'text' as const, text }] }, door: 'attachment' as const, origin: { kind: 'engine' as const }, uuid: 'row-q' })`.
+  1. `'"Send", then the message arrives: ⚑ goes, ✓ appears'`: `setup(on)`; start; mount `outline`; press the point; mount `pane`, press `send`; `mark` contains `'⚑'`; the fill text arrives; flag on disk `'none'`; `mark` contains `'✓'`, not `'⚑'`.
+  2. `'"OK", then "Send" with the text discarded: the ✓ stays'`: `setup(on, [{ ...THREAD, flag: 'ok' }])`; press the point; press `send`; flag `'ok'`; `mark` contains `'✓'`.
+  3. `'a second "Send" of a sent point: ✓ only after the message arrives'`: `setup(on)` (THREAD is `draft`: a question after the first send); push `user(\`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}\`)` before start; mount; `mark` contains `'⚑'`, not `'✓'`; press the point; press `send`; `mark` not `'✓'`; the fill text arrives; `mark` contains `'✓'`, not `'⚑'`.
+  4. `'a message naming the file closes nothing when a subagent or the engine sent it'`: `setup(on)`; press the point; press `send`; append `{ ...arrived(text), agentId: 'ag-1' }`; append `arrived(text)` with `message.isMeta: true`; flag `'draft'`.
+  5. `'a message typed while the chat works closes the point too'`: `setup(on)`; press the point; press `send`; push `user(text)` and append `queued(text)`; flag `'none'`; `mark` contains `'✓'`.
+  6. `'"OK", "Send", the message arrives: the flag stays ok'`: `setup(on, [{ ...THREAD, flag: 'ok' }])`; press the point; press `send`; the fill text arrives; flag `'ok'`; `mark` contains `'✓'`.
+
+  `hooks/history.test.tsx`, a new test `'namesFile: the whole file name after a slash'` with its own small `PointThread` builder (`file` given): `namesFile('see /x/3.1-pou.md', …'3.1-pou.md')` true; `namesFile('see /x/13.1-pou.md', …'3.1-pou.md')` false; `file: ''` false.
+
+- [x] **Step 2: Run the tests to see them fail**
+
+  Run: `claude plugin test .` → Expected: the changed test and tests 1–6 fail (flag already `none` after "Send", or never closed by the attachment route); `history.test.tsx` fails as a file (`namesFile` missing). Others pass.
+
+- [x] **Step 3: Implement** as in Interfaces. Comments in English: why the point closes on arrival (a discarded text must not close it), and why door `queue` is not used.
+
+- [x] **Step 4: Run all checks**
+
+  Run: `claude plugin test .` → Expected: 279 pass (272 + 6 + 1), 0 fail.
+  Run: `claude plugin validate .` → `✔ Validation passed`.
+  Run: `tsc -p /Users/ias/.claude/jobs/5ac5fa69/tmp/tc/tsconfig.json` → no output, exit 0.
+
+- [x] **Step 5: Commit** `hooks/history.ts`, `hooks/history.test.tsx`, `hooks/register.tsx`, `hooks/panel.tsx`, `hooks/send-search.test.tsx`, and this plan and the spec, with the message `"Send" closes the point when the message arrives, not when the field fills`.

@@ -119,7 +119,8 @@ test('"Send" fills the input field, does not send', async ($, on) => {
   expect(world.fills[0]?.text).toContain(`\nΛεπτομέρειες: ${SHOWN}`)
   expect(world.fills[0]?.text).not.toContain('@')
   expect(world.submits).toBe(0)
-  expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag).toBe('none')
+  // the point closes only when the message reaches the chat: the user may still discard the text
+  expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag).toBe('draft')
 })
 
 test('"Send" for a selection has the tag [selection "…"]', async ($, on) => {
@@ -248,6 +249,118 @@ test('"OK" while the answer runs, then the answer disagrees: ⚠ and no ✓', as
 
   expect(await mark(ui)).toContain('⚠')
   expect(await mark(ui)).not.toContain('✓')
+})
+
+/** A message the user sent while the main chat was idle. */
+const arrived = (text: string) => ({
+  message: { type: 'user' as const, role: 'user' as const, content: [{ type: 'text' as const, text }] },
+  door: 'prompt' as const,
+  origin: { kind: 'composer' as const },
+  uuid: 'row-u',
+})
+
+/** A message the user typed while the main chat worked, delivered into the running turn. */
+const queued = (text: string) => ({
+  message: { type: 'attachment' as const, name: 'queued_command', content: [{ type: 'text' as const, text }] },
+  door: 'attachment' as const,
+  origin: { kind: 'engine' as const },
+  uuid: 'row-q',
+})
+
+const flagOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag
+
+test('"Send", then the message arrives: ⚑ goes, ✓ appears', async ($, on) => {
+  const world = setup(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+  expect(await mark(ui)).toContain('⚑')
+
+  const text = world.fills[0]?.text ?? ''
+  world.messages.push(user(text))
+  await $.session.append(arrived(text))
+
+  expect(flagOf(world)).toBe('none')
+  expect(await mark(ui)).toContain('✓')
+  expect(await mark(ui)).not.toContain('⚑')
+})
+
+test('"OK", then "Send" with the text discarded: the ✓ stays', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, flag: 'ok' }])
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+
+  expect(flagOf(world)).toBe('ok')
+  expect(await mark(ui)).toContain('✓')
+})
+
+test('a second "Send" of a sent point: ✓ only after the message arrives', async ($, on) => {
+  // THREAD has a question after the first send (flag draft)
+  const world = setup(on)
+  world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  expect(await mark(ui)).toContain('⚑')
+  expect(await mark(ui)).not.toContain('✓')
+  await ui.press({ key: 'pou-vrisketai' })
+
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+  expect(await mark(ui)).not.toContain('✓')
+
+  const text = world.fills[0]?.text ?? ''
+  world.messages.push(user(text))
+  await $.session.append(arrived(text))
+  expect(await mark(ui)).toContain('✓')
+  expect(await mark(ui)).not.toContain('⚑')
+})
+
+test('a message naming the file closes nothing when a subagent or the engine sent it', async ($, on) => {
+  const world = setup(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+  const text = world.fills[0]?.text ?? ''
+
+  await $.session.append({ ...arrived(text), agentId: 'ag-1' })
+  const hidden = arrived(text)
+  await $.session.append({ ...hidden, message: { ...hidden.message, isMeta: true as const } })
+
+  expect(flagOf(world)).toBe('draft')
+})
+
+test('a message typed while the chat works closes the point too', async ($, on) => {
+  const world = setup(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+  expect(flagOf(world)).toBe('draft')
+
+  const text = world.fills[0]?.text ?? ''
+  world.messages.push(user(text))
+  await $.session.append(queued(text))
+
+  expect(flagOf(world)).toBe('none')
+  expect(await mark(ui)).not.toContain('⚑')
+})
+
+test('"OK", "Send", the message arrives: the flag stays ok', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, flag: 'ok' }])
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+
+  const text = world.fills[0]?.text ?? ''
+  world.messages.push(user(text))
+  await $.session.append(arrived(text))
+
+  expect(flagOf(world)).toBe('ok')
+  expect(await mark(ui)).toContain('✓')
 })
 
 const conflictOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).conflict

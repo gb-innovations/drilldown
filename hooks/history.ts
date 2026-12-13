@@ -25,12 +25,15 @@ export const lastOutline = (messages: readonly SessionMessage[]): Outline | null
   return m === undefined ? null : parseOutline(m.text)
 }
 
+/** Whether a text names the point's file (as "Send" writes it: the path, so after a slash). */
+export const namesFile = (text: string, t: PointThread): boolean => t.file !== '' && text.includes(`/${t.file}`)
+
 /** The points whose file is mentioned in a user message (they were sent to the main chat). */
 export const sentIds = (messages: readonly SessionMessage[], threads: Record<string, PointThread>): string[] => {
   const said = messages.filter(m => m.role === 'user').map(m => m.text)
 
   return Object.values(threads)
-    .filter(t => t.file !== '' && said.some(text => text.includes(`/${t.file}`)))
+    .filter(t => said.some(text => namesFile(text, t)))
     .map(t => t.id)
 }
 

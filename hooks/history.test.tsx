@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { PointThread } from '../types'
-import { hasFreshFindings, newTurns, hasNewSince, lastOutline, markNew, sentIds } from './history'
+import { hasFreshFindings, newTurns, hasNewSince, lastOutline, markNew, namesFile, sentIds } from './history'
 import { parseOutline } from './parse'
 import { assistant, BARE, PROJECT, stored, user } from './testkit'
 
@@ -92,4 +92,12 @@ test('newTurns: an explanation from the data counts as new, the old explanation 
 
   expect(hasFreshFindings({ a: { ...base, turns: [{ who: 'ai', kind: 'explain', checked: true, text: 'ε' }] } })).toBe(true)
   expect(hasFreshFindings({ a: { ...base, turns: [{ who: 'ai', kind: 'explain', text: 'ε' }] } })).toBe(false)
+})
+
+test('namesFile: the whole file name after a slash', () => {
+  const named = (file: string): PointThread => ({ id: 'a', path: '3.1', label: 'α', crumb: '', file, turns: [], flag: 'draft' })
+
+  expect(namesFile('see /x/3.1-pou.md', named('3.1-pou.md'))).toBe(true)
+  expect(namesFile('see /x/13.1-pou.md', named('3.1-pou.md'))).toBe(false)
+  expect(namesFile('see /x/.md', named(''))).toBe(false)
 })

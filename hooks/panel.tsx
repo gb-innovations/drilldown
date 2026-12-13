@@ -717,8 +717,8 @@ export async function sendToMain($: EngineInterface, id: string): Promise<void> 
     const r = !forked.isAnswered && forked.reason === 'nothing-to-fork' ? await $.model.complete({ model: await $.session.model(), prompt }) : forked
     const said = r.isAnswered ? ` ${r.text.trim()}` : ''
     const tx = await textsOf($)
+    // only fills the field: the point closes when the message reaches the chat (`closeSent` in register.tsx)
     await $.prompt.fill({ mode: 'append', text: `${tagOf(t, tx)}${said}\n${tx.details}: ${shown}` })
-    await changeThread($, outline.folder, id, current => current && { ...current, flag: 'none' })
   } finally {
     release(id)
     await update($, busyState, b => (b === id ? null : b))

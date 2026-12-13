@@ -51,13 +51,41 @@ Only the drawing of the marks changes; no new stored value.
 - `README.md`: `✓ (sent)` becomes `✓ (closed: sent to the main chat or marked OK; a new question removes it)`.
 - `hooks/register.tsx`: the comment of `refreshSent` says it recomputes which points were sent (one source of `✓`).
 
+## Part 2: "Send" closes the point when the message arrives
+
+Added on 2026-12-13, after the unsent-question work was committed to `main`.
+
+Today "Send" sets `flag=none` when it fills the input field, before the user presses Enter (`panel.tsx`,
+`sendToMain`). So the `⚑` goes even if the user discards the text; for a point already sent once, its `✓` comes back
+at that moment; and for a point marked "OK", "Send" followed by a discarded text leaves neither `⚑` nor `✓`.
+
+Decision: "Send" only fills the field. A point with `⚑` (`flag=draft`) is closed (`flag=none`) when a message the
+user sent, naming the point's file, reaches the main conversation: the same test `sentIds` uses for `✓` (`/<file>` in
+the text). The message reaches it by one of two routes (`session.append`, main loop only):
+
+- door `prompt`: a prompt typed while the main chat is idle; rows with `isMeta` (not typed by the person: task
+  notifications, other sessions) are skipped;
+- door `attachment` with `name: 'queued_command'`: a prompt typed while the main chat works, delivered into the running
+  turn. Door `queue` is not used: a queued prompt can still be pulled back and discarded.
+
+Only `draft` changes: a point marked "OK" keeps `flag=ok`, so its `✓` survives a rewind of the sent message. The
+threads are matched in memory first; the transcript is read (for the folder) only when one matches.
+
+| Event | Result |
+| --- | --- |
+| "Send", then Enter | `⚑` goes, `✓` appears (as today) |
+| "Send", then the text is discarded | the point stays as it was: `⚑` stays, or the `✓` of "OK" stays |
+| "Send" again on a point sent before and asked about since | `✓` only after Enter |
+| The user edits the text and deletes the "Details: <path>" line before Enter | not closed, no `✓`: the chat cannot tell it is that point (as `sentIds` today) |
+| A message typed while the main chat works, delivered into the running turn | closed, as with Enter on an idle chat |
+
+Files: `hooks/panel.tsx` (`sendToMain` loses its flag write), `hooks/register.tsx` (the `door: 'prompt'` hook closes
+the points the new message names, before `refreshSent`), `hooks/history.ts` (one shared test for "this text names
+this point's file", used by `sentIds` and the new step).
+
 ## Known limits (out of scope)
 
-- "Send" sets `flag=none` when it fills the input field, before the user presses Enter (`panel.tsx`, `sendToMain`).
-  So: for a point already sent once, its `✓` comes back at that moment, even if the user then discards the text; and
-  for a point marked "OK" and never sent, "Send" removes the `✓`, which does not come back if the text is discarded.
-  Fixing it means moving that flag change to the moment the message reaches the chat; it waits until the
-  unsent-question work in `panel.tsx` is in.
+- Rewind of a sent message whose point had a question (`flag` was `draft`, now `none`): neither `⚑` nor `✓`, as today.
 - Selections (`epilogi-…`) and discussions whose point left the outline are drawn in the "Other conversations" row
   with `◆N` only, no marks; they get no `✓` from either button, as today.
 - With the panel in full window the outline is hidden, so "OK" still shows nothing until the panel is closed. A sign
@@ -72,8 +100,14 @@ Only the drawing of the marks changes; no new stored value.
   2. reopening a point marked OK keeps `✓`; a question removes it and shows `⚑`; after the answer, "OK" brings it back;
   3. a question after a sent message removes `✓`;
   4. "OK" pressed while the answer runs, then the answer disagrees: `⚠` and no `✓`.
+- Part 2, `hooks/send-search.test.tsx`: "Send" alone leaves `flag=draft` and the `⚑`; "Send" then the message
+  arriving closes the point (`flag=none`, `✓`, no `⚑`); "OK" then "Send" discarded keeps the `✓`; a second "Send" shows
+  `✓` only after the message arrives; a message typed while the chat works (door `attachment`, `queued_command`)
+  closes it too; a message from a subagent, or an `isMeta` row, naming the file closes nothing; "OK" then "Send" then
+  the message arriving keeps `flag=ok`.
+- `hooks/history.test.tsx`: the shared file test keeps refusing a file name that is the ending of another.
 
-## Files the work in progress does not touch
+## Other work in progress
 
-The main checkout is also being changed for "keep an unsent question in the panel's field" (`panel.tsx`,
-`work.test.tsx`, `types/index.d.ts`). This change stays out of those files, so the two merge without conflict.
+Part 1 stays out of `panel.tsx`. Part 2 removes one statement from `sendToMain` in `panel.tsx`; the `wait-meter` work,
+in its own worktree, may also change `panel.tsx`, so a merge conflict there, if any, is that one line.
