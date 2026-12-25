@@ -51,6 +51,7 @@ To update: `claude plugin marketplace update drilldown && claude plugin update d
 
 - **Claude Code 2.1.339 or later.** drilldown is a mod (a plugin with a hooks module), and it was tested on 2.1.339, 2.1.340 and 2.1.358.
 - **Fullscreen terminal layout for clickable points.** Elsewhere the outline shows as plain text, and `/drill <number>` opens a point.
+- **Developed and tested on macOS.** It has not been tried on Windows. If something does not work there, please [open an issue](https://github.com/gb-innovations/drilldown/issues).
 
 ## Cost, limits and privacy
 
@@ -65,3 +66,5 @@ drilldown follows the language set in `/config`. Claude writes the outline and t
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+drilldown is an independent project by GB Innovations. It is not made, endorsed or supported by Anthropic. To report a security problem, see [SECURITY.md](SECURITY.md).

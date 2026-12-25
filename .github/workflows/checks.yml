@@ -1,0 +1,33 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Claude Code ${{ matrix.claude }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest version the README promises, and the newest one
+        claude: ['2.1.339', 'latest']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Claude Code
+        run: npm install --global "@anthropic-ai/claude-code@${{ matrix.claude }}"
+      - name: Validate the plugin
+        run: claude plugin validate . --strict
+      - name: Run the tests
+        run: claude plugin test .
