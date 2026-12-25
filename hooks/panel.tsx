@@ -28,6 +28,8 @@ const isDefaultReason = (reason: string): boolean => reason === TEXT.el.defaultR
 const FULL_BACKGROUND = 'userMessageBackground'
 /** In full window the text reaches up to here: longer lines are hard to read. */
 const FULL_COLUMNS = 110
+/** The size mark (⤢ / ⤡) and the empty columns before it, which take the click too: one column is hard to hit. */
+const MARK_COLUMNS = 3
 
 /** The "Expand / Shrink" choice, kept for good (also in new conversations). */
 const FULL_KEY = 'paneFull'
@@ -468,7 +470,8 @@ async function reveal($: EngineInterface, id: string, to: 'start' | 'end' | numb
         : to === 'end'
           ? ({ in: PANE, to: { key: 'room' }, block: 'end' } as const)
           : typeof to === 'number'
-            ? ({ in: PANE, to: { key: `label-${to}` }, block: 'start' } as const)
+            ? // the empty line above the message: in the terminal the panel's fixed first line covers the first visible one
+              ({ in: PANE, to: { key: `above-${to}` }, block: 'start' } as const)
             : ({ in: PANE, to: { key: to.key }, block: 'nearest' } as const)
     // after one paint: the scroll is computed on what is shown, and right after a change the old text is still
     // shown (tested in spikes/pane-footer, commit 69b42ae, now deleted)
@@ -1042,6 +1045,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const width = e.props.bodyColumns
   const { ui } = await read($, langState)
   const tx = TEXT[ui]
+  // in the terminal the panel has its own ✕, so it draws no "Close"; elsewhere this was not tested
+  const isTerminal = e.surface === 'terminal'
   // yellow DRILLDOWN box, first line in every view (with one panel open, Claude Code does not paint its title);
   // next to it, when a point is open, "details on this point"
   const badge = (
@@ -1051,7 +1056,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   )
   const header = (withText: boolean) =>
     withText ? (
-      <Text key="header">
+      <Text key="header" wrap="truncate-end">
         {badge}
         <Text dimColor>{` ${tx.paneHeader}`}</Text>
       </Text>
@@ -1116,10 +1121,14 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
                 {[<Text>{`${x.path === '' ? '' : `${x.path} `}${x.label}  `}</Text>, ...marksOf(x)]}
               </Button>
             ))}
-        <Text> </Text>
-        <Button key="close" role="dismiss" onPress={() => closePanel($)}>
-          {tx.close}
-        </Button>
+        {isTerminal
+          ? []
+          : [
+              <Text> </Text>,
+              <Button key="close" role="dismiss" onPress={() => closePanel($)}>
+                {tx.close}
+              </Button>,
+            ]}
       </Box>
     )
   }
@@ -1132,23 +1141,21 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const title = point === undefined ? (t?.label ?? id) : `${point.path === '' ? '' : `${point.path} `}${plain(point.text)}`
   const crumb = t?.crumb.split(' › ').slice(0, -1).join(' › ') ?? ''
 
-  // "Expand / Shrink" where a "full window" placement exists: in the terminal and in the desktop app
-  const canResize = e.surface === 'terminal' || e.surface === 'desktop'
+  // "Expand / Shrink" where a "full window" placement exists: a small mark under the ✕ in the terminal, a button at the
+  // bottom in the desktop app
   const isFull = e.props.placement === 'full'
   // In full window the panel keeps a grey background, so it does not look like the main chat. The side panel's grey is not
   // given to mods; this one follows dark and light themes (#373737 / #f0f0f0, measured in the terminal, 7/12/2026).
-  const ground = isFull && e.surface === 'terminal' ? { backgroundColor: FULL_BACKGROUND } : {}
+  const ground = isFull && isTerminal ? { backgroundColor: FULL_BACKGROUND } : {}
   // The bottom part: at the side it always stays on the last visible lines; elsewhere at the end, as before.
   const labels = [
     t?.conflict === undefined ? tx.send : tx.sendFix,
     // the bottom row is always on screen (the title is not, after "OK" scrolls to the end): it says the point is closed
     t !== undefined && marksFor(t, sent.includes(id)).isDone ? tx.closed : tx.ok,
-    ...(canResize ? [isFull ? tx.shrink : tx.expand] : []),
-    tx.close,
   ]
   // terminal only: the approach was tested there; the desktop app measures and paints differently. In full window the
   // same as at the side.
-  const docked = e.surface === 'terminal' && (e.props.placement === 'dock' || e.props.placement === 'full')
+  const docked = isTerminal && (e.props.placement === 'dock' || e.props.placement === 'full')
   // The panel always reaches the bottom edge of the window: when the text shrinks, Claude Code does not need to
   // move the window (it does so without repainting, and the bottom part would be lost).
   const at = Math.max(0, e.props.scroll.offset)
@@ -1157,7 +1164,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // there the field is 3 lines tall and a longer text scrolls inside it
   const rows = docked ? footerRows(labels, width, FIELD_ROWS) : footerRows(labels, width)
   const field = docked ? { rows: FIELD_ROWS } : {}
-  const input = <Input key="q" placeholder={tx.placeholder} value={unsent} onSubmit={value => ask($, id, value)} {...field} />
+  const input = <Input key="q" placeholder={tx.placeholder} value={unsent} submitLabel={tx.submit} onSubmit={value => ask($, id, value)} {...field} />
   // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
@@ -1167,16 +1174,35 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       <Button key="ok" onPress={() => markOk($, id)}>
         {labels[1]}
       </Button>
-      {canResize
+      {e.surface === 'desktop'
         ? [
             <Button key="size" onPress={() => setFull($, !isFull)}>
               {isFull ? tx.shrink : tx.expand}
             </Button>,
           ]
         : []}
-      <Button key="close" role="dismiss" onPress={() => closePanel($)}>
-        {tx.close}
-      </Button>
+      {isTerminal
+        ? []
+        : [
+            <Button key="close" role="dismiss" onPress={() => closePanel($)}>
+              {tx.close}
+            </Button>,
+          ]}
+    </Box>
+  )
+  // The panel's first line in the terminal: it floats on the first visible line, so that the size mark stays exactly
+  // under the ✕ (Claude Code's own line above cannot be drawn on). The spaces behind it hide the text that scrolls beneath.
+  const top = (
+    <Box key="top" position="absolute" top={at} left={0} width={width} height={1} {...ground}>
+      <Text>{' '.repeat(width)}</Text>
+      <Box key="heading" position="absolute" top={0} left={0} width={Math.max(1, width - MARK_COLUMNS - 1)} height={1}>
+        {header(true)}
+      </Box>
+      <Box key="mark" position="absolute" top={0} left={Math.max(0, width - MARK_COLUMNS)}>
+        <Button key="size" plain label={isFull ? tx.shrink : tx.expand} onPress={() => setFull($, !isFull)}>
+          <Text>{(isFull ? '⤡' : '⤢').padStart(MARK_COLUMNS)}</Text>
+        </Button>
+      </Box>
     </Box>
   )
 
@@ -1328,12 +1354,12 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   return (
     <Box key="body" flexDirection="column" minHeight={docked ? at + bodyRows : 0} {...ground}>
       <Box key="column" flexDirection="column" width={column}>
-        {header(true)}
+        {isTerminal ? <Box key="top-room" height={1} /> : header(true)}
         {crumb === '' ? [] : [<Text dimColor>{`${crumb} ›`}</Text>]}
         <Text bold>{title}</Text>
-        <Text> </Text>
+        {t?.conflict === undefined && turns.length > 0 ? [] : [<Text> </Text>]}
         {t?.conflict === undefined ? [] : [<Text color="warning">{tx.disagree(isDefaultReason(t.conflict) ? tx.defaultReason : t.conflict)}</Text>]}
-        {itemsOf(turns).flatMap((item, n) => [...(n === 0 ? [] : [<Text> </Text>]), ...drawItem(item)])}
+        {itemsOf(turns).flatMap(item => [<Box key={`above-${item.last}`} height={1} />, ...drawItem(item)])}
         {isBusy ? [waiting('dots', tx.writing)] : []}
         {work === undefined ? [] : [await meter(work[0], work[1])]}
         {job?.fact === undefined
@@ -1364,6 +1390,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
             </Box>,
           ]
         : [<Text> </Text>, input, buttons, <Box key="room" height={0} />]}
+      {isTerminal ? [top] : []}
     </Box>
   )
 }

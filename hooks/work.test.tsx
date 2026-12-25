@@ -347,7 +347,7 @@ test('closing the panel does not stop the work: the report is written', async ($
   const { reportOf } = agents(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
-  await (await $.ui.mount(pane)).press({ key: 'close' })
+  await (await $.ui.mount(onDesktop)).press({ key: 'close' })
 
   await $.agent.report(reportOf(0, 'Εξήγηση.\nΣΥΜΦΩΝΙΑ: ναι'))
 
@@ -526,6 +526,9 @@ test('invalid position in the store: the 1st fact, and the next wait the 2nd', a
   expect(await panel.find({ type: 'Text', text: fact(1) })).toBeDefined()
 })
 
+/** The desktop app keeps its own "Expand" and "Close" buttons; in the terminal the ✕ closes. */
+const onDesktop = { ...pane, surface: 'desktop' as const }
+
 const paneAt = (offset: number, bodyRows: number, bodyColumns: number, placement: 'dock' | 'inline' | 'full' = 'dock') => ({
   ...pane,
   props: { ...pane.props, bodyColumns, placement, scroll: { offset, bodyRows } },
@@ -539,7 +542,7 @@ test('at the side: field and buttons on the last visible lines, a blank of equal
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(7, 20, 60))
 
-  // divider 1 + field 3 + buttons 2 (4 buttons at 60 columns)
+  // divider 1 + field 3 + buttons 2 (2 buttons at 60 columns)
   const footer = await panel.find({ type: 'Box', key: 'footer' })
   expect(footer?.props.position).toBe('absolute')
   expect(footer?.props.top).toBe(21)
@@ -910,8 +913,8 @@ test('panel in English: title, buttons, field, wait', async ($, on) => {
   expect(world.titles.at(-1)).toBe('Details')
   expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Send to main chat')
   expect((await panel.find({ type: 'Button', key: 'ok' }))?.text).toBe('OK, no change needed')
-  expect((await panel.find({ type: 'Button', key: 'close' }))?.text).toBe('Close')
   expect((await panel.find({ type: 'Input', key: 'q' }))?.props.placeholder).toBe('write a comment or question…')
+  expect((await panel.find({ type: 'Input', key: 'q' }))?.props.submitLabel).toBe('ask')
   expect((await panel.find({ type: 'Text', in: 'meter' }))?.text).toBe('Searching and checking · 0:00 · 0 tokens · 0 tool uses')
   expect(await panel.find({ type: 'Text', text: 'While you wait, a fact about ancient Rome:' })).toBeDefined()
 })
@@ -993,7 +996,7 @@ test('Expand: the full window, and the next point also opens large', async ($, o
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
   expect(world.placements.at(-1)).toBeUndefined()
-  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('Μεγάλωσε')
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('  ⤢')
 
   await panel.press({ key: 'size' })
   expect(world.placements.at(-1)).toBe('full')
@@ -1020,7 +1023,7 @@ test('Shrink: back to the side, and the next point at the side', async ($, on) =
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(0, 20, 60, 'full'))
-  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('Μίκρυνε')
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('  ⤡')
 
   await panel.press({ key: 'size' })
   expect(world.placements.at(-1)).toBeUndefined()
@@ -1051,16 +1054,82 @@ test('store that cannot be read: the panel opens at the side', async ($, on) => 
   expect(world.titles.at(-1)).toBe('Λεπτομέρειες')
 })
 
-test('Expand / Shrink in English', async ($, on) => {
+test('the size mark has a name in English: Expand / Shrink', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) }, english)
   agents(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
 
   const side = await $.ui.mount(pane)
-  expect((await side.find({ type: 'Button', key: 'size' }))?.text).toBe('Expand')
+  expect((await side.find({ type: 'Button', key: 'size' }))?.props.label).toBe('Expand')
   await side.unmount()
-  expect((await (await $.ui.mount(paneAt(0, 20, 60, 'full'))).find({ type: 'Button', key: 'size' }))?.text).toBe('Shrink')
+  expect((await (await $.ui.mount(paneAt(0, 20, 60, 'full'))).find({ type: 'Button', key: 'size' }))?.props.label).toBe('Shrink')
+})
+
+test('terminal: the first line stays on screen while the text scrolls, with the size mark at its right end', async ($, on) => {
+  setup(on, { [FILE]: formatThread(EXPLAINED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+
+  for (const placement of ['dock', 'full', 'inline'] as const) {
+    const panel = await $.ui.mount(paneAt(7, 20, 60, placement))
+    const top = await panel.find({ type: 'Box', key: 'top' })
+    expect(top?.props.position).toBe('absolute')
+    expect(top?.props.top).toBe(7)
+    expect(top?.props.height).toBe(1)
+    const mark = await panel.find({ type: 'Box', key: 'mark' })
+    expect(mark?.props.left).toBe(57)
+    expect(JSON.stringify(mark?.children)).toContain('"key":"size"')
+    // its place in the text: one empty line
+    expect((await panel.find({ type: 'Box', key: 'top-room' }))?.props.height).toBe(1)
+    await panel.unmount()
+  }
+})
+
+test('terminal: at the bottom only the two actions on the point; the ✕ closes', async ($, on) => {
+  setup(on, { [FILE]: formatThread(EXPLAINED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(paneAt(0, 20, 75))
+
+  const buttons = JSON.stringify((await panel.find({ type: 'Box', key: 'buttons' }))?.children)
+  expect(buttons).toContain('"key":"send"')
+  expect(buttons).toContain('"key":"ok"')
+  expect(buttons).not.toContain('"key":"size"')
+  expect(await panel.find({ type: 'Button', key: 'close' })).toBeUndefined()
+  // divider 1 + field 3 + one line of buttons
+  expect((await panel.find({ type: 'Box', key: 'footer' }))?.props.height).toBe(5)
+  expect((await panel.find({ type: 'Input', key: 'q' }))?.props.submitLabel).toBe('ρώτα')
+})
+
+test('desktop app: "Expand" and "Close" stay at the bottom, and nothing floats', async ($, on) => {
+  setup(on, { [FILE]: formatThread(EXPLAINED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(onDesktop)
+
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('Μεγάλωσε')
+  expect((await panel.find({ type: 'Button', key: 'close' }))?.text).toBe('Κλείσε')
+  expect(await panel.find({ type: 'Box', key: 'top' })).toBeUndefined()
+})
+
+test('above each message, also under a ⚠, there is an empty line with the key above-<i>: the panel scrolls there, so its first line does not cover the message', async ($, on) => {
+  setup(on)
+  const { reportOf } = agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+  await $.agent.report(reportOf(0, 'Εξήγηση.\nΣΥΜΦΩΝΙΑ: όχι — άλλο'))
+
+  const column = (await panel.find({ type: 'Box', key: 'column' }))?.children as { props?: { key?: string; height?: number }; key?: string }[]
+  const keys = column.map(c => c.key ?? c.props?.key)
+  const at = keys.indexOf('above-0')
+  expect(at).toBeGreaterThan(0)
+  expect(keys[at + 1]).toBe('label-0')
+  expect((await panel.find({ type: 'Box', key: 'above-0' }))?.props.height).toBe(1)
 })
 
 

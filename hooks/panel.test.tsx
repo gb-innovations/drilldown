@@ -264,10 +264,10 @@ test('when the panel closes, the background goes away', async ($, on) => {
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
 
-  // the kit cannot press Claude Code's X; "Close" goes through the same ui.close hook
+  // the kit cannot press Claude Code's X; the desktop app's "Close" goes through the same ui.close hook
   await ui.press({ key: 'pou-vrisketai' })
   expect(rowOf(await ui.drawn(), 'pou-vrisketai')?.props?.backgroundColor).toBe('subtle')
-  await (await $.ui.mount(pane)).press({ key: 'close' })
+  await (await $.ui.mount({ ...pane, surface: 'desktop' as const })).press({ key: 'close' })
   expect(rowOf(await ui.drawn(), 'pou-vrisketai')?.props?.backgroundColor).toBeUndefined()
 })
 
@@ -300,7 +300,7 @@ test('the panel starts with a yellow " DRILLDOWN " box and "details on this poin
     const ui = await $.ui.mount({ ...pane, props: { ...pane.props, placement } })
     const column = asNode(asNode(await ui.drawn()).children?.[0])
 
-    expect(textOf(column.children?.[0])).toBe(' DRILLDOWN  λεπτομέρειες για αυτό το σημείο')
+    expect(textOf(await ui.find({ type: 'Box', key: 'heading' }))).toBe(' DRILLDOWN  λεπτομέρειες για αυτό το σημείο')
     expect(textOf(column.children?.[1])).toBe('Μετρά κάθε στοιχείο (~21,5′) ›')
     const badge = await ui.find({ type: 'Text', text: /^ DRILLDOWN $/ })
     expect(badge?.props.bold).toBe(true)
@@ -327,5 +327,5 @@ test('the panel box in English: " DRILLDOWN " and "details on this point"', asyn
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const ui = await $.ui.mount(pane)
 
-  expect(textOf(asNode(asNode(await ui.drawn()).children?.[0]).children?.[0])).toBe(' DRILLDOWN  details on this point')
+  expect(textOf(await ui.find({ type: 'Box', key: 'heading' }))).toBe(' DRILLDOWN  details on this point')
 })

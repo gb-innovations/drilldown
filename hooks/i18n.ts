@@ -51,6 +51,8 @@ export type Texts = {
   close: string
   expand: string
   shrink: string
+  /** What Enter does in the field, next to Claude Code's ⏎: it asks the panel, not the main chat. */
+  submit: string
   send: string
   sendFix: string
   ok: string
@@ -120,6 +122,7 @@ export const TEXT: Record<Ui, Texts> = {
     close: 'Κλείσε',
     expand: 'Μεγάλωσε',
     shrink: 'Μίκρυνε',
+    submit: 'ρώτα',
     send: 'Στείλε στο κύριο chat',
     sendFix: 'Στείλε τη διόρθωση στο κύριο chat',
     ok: 'Εντάξει, δεν χρειάζεται αλλαγή',
@@ -177,6 +180,7 @@ export const TEXT: Record<Ui, Texts> = {
     close: 'Close',
     expand: 'Expand',
     shrink: 'Shrink',
+    submit: 'ask',
     send: 'Send to main chat',
     sendFix: 'Send the fix to main chat',
     ok: 'OK, no change needed',
