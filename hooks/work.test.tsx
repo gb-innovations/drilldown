@@ -318,7 +318,7 @@ test('an empty Enter drops the kept question', async ($, on) => {
   expect(await fieldOf(panel)).toBe('')
 })
 
-test('"Send" while a check is running: toast, the ⚑ stays', async ($, on) => {
+test('✎ while a check is running: toast, the ⚑ stays', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -550,7 +550,7 @@ const paneAt = (offset: number, bodyRows: number, bodyColumns: number, placement
   props: { ...pane.props, bodyColumns, placement, scroll: { offset, bodyRows } },
 })
 
-test('at the side: field and buttons on the last visible lines, a blank of equal height at the end', async ($, on) => {
+test('at the side: the field on the last visible lines, a blank of equal height at the end', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -567,16 +567,13 @@ test('at the side: field and buttons on the last visible lines, a blank of equal
   expect(footer?.props.position).toBe('absolute')
   expect(footer?.props.bottom).toBe(0)
   expect(footer?.props.height).toBeUndefined()
-  // divider 1 + field 1 + buttons 2 (2 buttons at 60 columns)
-  expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(4)
+  // divider 1 + field 1
+  expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(2)
   expect((await panel.find({ type: 'Box', key: 'blank' }))?.children.length).toBe(20)
-  // the tests' `in` searches only inside a Client; here the field and the buttons are in the children of the bottom part
+  // the tests' `in` searches only inside a Client; here the field is in the children of the bottom part
   const inside = JSON.stringify(footer?.children)
   expect(inside).toContain('"key":"q"')
-  expect(inside).toContain('"key":"send"')
-  const buttons = await panel.find({ type: 'Box', key: 'buttons' })
-  expect(buttons?.props.columnGap).toBe(2)
-  expect(buttons?.props.gap).toBeUndefined()
+  expect(await panel.find({ type: 'Box', key: 'buttons' })).toBeUndefined()
 })
 
 test('at the side and in full window: the field has no fixed height, so it grows with the text and Claude Code writes only "⏎ ask" next to it', async ($, on) => {
@@ -592,7 +589,7 @@ test('at the side and in full window: the field has no fixed height, so it grows
   }
 })
 
-test('panel above the chat input field: field and buttons at the end as before', async ($, on) => {
+test('panel above the chat input field: the field at the end as before, no buttons', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -604,7 +601,7 @@ test('panel above the chat input field: field and buttons at the end as before',
   expect(await panel.find({ type: 'Input', key: 'q' })).toBeDefined()
   expect((await panel.find({ type: 'Input', key: 'q' }))?.props.rows).toBeUndefined()
   expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(0)
-  expect((await panel.find({ type: 'Box', key: 'buttons' }))?.props.columnGap).toBe(2)
+  expect(await panel.find({ type: 'Box', key: 'buttons' })).toBeUndefined()
 })
 
 test('the line of each item has the key label-<i> (the panel scrolls there when a new message arrives)', async ($, on) => {
@@ -798,10 +795,10 @@ test('in the full window: text up to 110 columns, bottom part across the full wi
   expect((await panel.find({ type: 'Box', key: 'footer' } as never))?.props.width).toBe(198)
 })
 
-test('at the side: the text takes the full width of the panel', async ($, on) => {
+test('at the side: the text takes the width of the panel, without the 4 columns of the icons', async ($, on) => {
   const { panel } = await openWith($, on, EXPLAINED, paneAt(0, 20, 89))
 
-  expect((await panel.find({ type: 'Box', key: 'column' } as never))?.props.width).toBe(89)
+  expect((await panel.find({ type: 'Box', key: 'column' } as never))?.props.width).toBe(85)
 })
 
 test('the agent gets the width of the text: 110 in the full window', async ($, on) => {
@@ -914,7 +911,7 @@ test('the fact always takes as many lines as the longest one needs: the bottom p
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
-  const rows = Math.max(...FACTS.map(f => textRows(f, 60)))
+  const rows = Math.max(...FACTS.map(f => textRows(f, 56)))
 
   expect((await panel.find({ type: 'Box', key: 'fact' }))?.props.minHeight).toBe(rows)
   await clock.advance(30_000)
@@ -923,7 +920,7 @@ test('the fact always takes as many lines as the longest one needs: the bottom p
 
 const english = { lang: () => 'English' }
 
-test('panel in English: title, buttons, field, wait', async ($, on) => {
+test('panel in English: title, field, wait', async ($, on) => {
   const world = setup(on, {}, english)
   mock.store(on, { factNext: 7 })
   agents(on)
@@ -932,15 +929,13 @@ test('panel in English: title, buttons, field, wait', async ($, on) => {
   const panel = await $.ui.mount(pane)
 
   expect(world.titles.at(-1)).toBe('Details')
-  expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Send to main chat')
-  expect((await panel.find({ type: 'Button', key: 'ok' }))?.text).toBe('OK, no change needed')
   expect((await panel.find({ type: 'Input', key: 'q' }))?.props.placeholder).toBe('write a comment or question…')
   expect((await panel.find({ type: 'Input', key: 'q' }))?.props.submitLabel).toBe('ask')
   expect((await panel.find({ type: 'Text', in: 'meter' }))?.text).toBe('Searching and checking · 0:00 · 0 tokens · 0 tool uses')
   expect(await panel.find({ type: 'Text', text: 'While you wait, a fact about ancient Rome:' })).toBeDefined()
 })
 
-test('messages in English: message title, ⚠, AGREEMENT line', async ($, on) => {
+test('messages in English: message title, ⚠, AGREEMENT line, names of the icons', async ($, on) => {
   const disagreed: PointThread = {
     ...EXPLAINED,
     conflict: 'two parts',
@@ -956,12 +951,12 @@ test('messages in English: message title, ⚠, AGREEMENT line', async ($, on) =>
   expect(await panel.find({ type: 'Text', text: '⚠ The data disagree: two parts' })).toBeDefined()
   await panel.press({ key: 'label-0' })
   expect(await panel.find({ type: 'Text', text: '✗ The data disagree: two parts' })).toBeDefined()
-  expect(await panel.find({ type: 'Button', key: 'send' })).toBeDefined()
-  expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Send the fix to main chat')
+  expect((await panel.find({ type: 'Button', key: 'send' }))?.props.label).toBe('Write conclusion in chat')
+  expect((await panel.find({ type: 'Button', key: 'keep' }))?.props.label).toBe('Keep it as is')
 })
 
-test('"Send" in English: ["…"] and Details:', async ($, on) => {
-  const world = setup(on, { [FILE]: formatThread(EXPLAINED) }, english)
+test('"Write conclusion in chat" in English: ["…"] and Details:', async ($, on) => {
+  const world = setup(on, { [FILE]: formatThread(asked) }, english)
   agents(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -994,7 +989,7 @@ test('facts in English: the same position in the list, height from the English o
   const panel = await $.ui.mount(pane)
 
   expect(await panel.find({ type: 'Text', text: FACTS_EN[7] ?? '' })).toBeDefined()
-  expect((await panel.find({ type: 'Box', key: 'fact' }))?.props.minHeight).toBe(Math.max(...FACTS_EN.map(f => textRows(f, 60))))
+  expect((await panel.find({ type: 'Box', key: 'fact' }))?.props.minHeight).toBe(Math.max(...FACTS_EN.map(f => textRows(f, 56))))
 })
 
 test('⚠ without a reason, written in Greek in the file: in English the English reason shows', async ($, on) => {
@@ -1098,7 +1093,7 @@ test('terminal: the first line stays on screen while the text scrolls, with the 
     expect(top?.props.position).toBe('absolute')
     expect(top?.props.top).toBe(7)
     expect(top?.props.height).toBe(1)
-    const mark = await panel.find({ type: 'Box', key: 'mark' })
+    const mark = await panel.find({ type: 'Box', key: 'mark-size' })
     expect(mark?.props.left).toBe(57)
     expect(JSON.stringify(mark?.children)).toContain('"key":"size"')
     // its place in the text: one empty line
@@ -1107,21 +1102,99 @@ test('terminal: the first line stays on screen while the text scrolls, with the 
   }
 })
 
-test('terminal: at the bottom only the two actions on the point; the ✕ closes', async ($, on) => {
+/** An icon of the column under the ✕, with the strip that names it. */
+const iconOf = async (panel: { find: (q: never) => Promise<{ props: Record<string, unknown>; children: unknown[] } | undefined> }, key: string) => {
+  const box = await panel.find({ type: 'Box', key: `mark-${key}` } as never)
+
+  const name = box?.children.at(-1) as { props?: Record<string, unknown>; hover?: unknown } | undefined
+
+  return { box: box?.props, name: { ...name?.props, hover: name?.hover } as Record<string, unknown> }
+}
+const DISAGREED: PointThread = { ...asked, conflict: 'δύο μέρη' }
+
+test('terminal: the actions are icons in the column under the size mark, one empty line below it, and stay while the text scrolls', async ($, on) => {
+  setup(on, { [FILE]: formatThread(DISAGREED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+
+  for (const placement of ['dock', 'full', 'inline'] as const) {
+    const panel = await $.ui.mount(paneAt(7, 20, 60, placement))
+    // inside the first line's box, which follows the scroll
+    const top = JSON.stringify((await panel.find({ type: 'Box', key: 'top' }))?.children)
+    expect(top).toContain('"key":"send"')
+    expect(top).toContain('"key":"keep"')
+    expect((await iconOf(panel, 'size')).box).toMatchObject({ position: 'absolute', top: 0, left: 57, width: 3 })
+    expect((await iconOf(panel, 'send')).box).toMatchObject({ position: 'absolute', top: 2, left: 57, width: 3 })
+    expect((await iconOf(panel, 'keep')).box).toMatchObject({ position: 'absolute', top: 3, left: 57, width: 3 })
+    expect(await panel.find({ type: 'Box', key: 'buttons' })).toBeUndefined()
+    expect(await panel.find({ type: 'Button', key: 'close' })).toBeUndefined()
+    await panel.unmount()
+  }
+})
+
+test('terminal: the pointer on an icon opens its name to its left, in yellow', async ($, on) => {
+  setup(on, { [FILE]: formatThread(DISAGREED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(paneAt(0, 20, 60))
+
+  for (const [key, text] of [['size', 'Μεγάλωσε'], ['send', 'Γράψε συμπέρασμα στο chat'], ['keep', "Άσ' το όπως είναι"]] as const) {
+    expect((await iconOf(panel, key)).name).toMatchObject({
+      position: 'absolute',
+      top: 0,
+      right: 3,
+      width: text.length + 2,
+      display: 'none',
+      hover: { display: 'flex' },
+      backgroundColor: 'warning',
+    })
+    expect(await panel.find({ type: 'Text', text: ` ${text} ` })).toBeDefined()
+    expect((await panel.find({ type: 'Button', key }))?.props.label).toBe(text)
+  }
+})
+
+test('terminal, narrow panel: the name of an icon is never wider than the panel', async ($, on) => {
+  setup(on, { [FILE]: formatThread(DISAGREED) })
+  agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(paneAt(0, 20, 20))
+
+  expect((await iconOf(panel, 'send')).name.width).toBe(17)
+})
+
+test('terminal: the text leaves 4 columns for the icons, also before there are any', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
-  const panel = await $.ui.mount(paneAt(0, 20, 75))
 
-  const buttons = JSON.stringify((await panel.find({ type: 'Box', key: 'buttons' }))?.children)
-  expect(buttons).toContain('"key":"send"')
-  expect(buttons).toContain('"key":"ok"')
-  expect(buttons).not.toContain('"key":"size"')
-  expect(await panel.find({ type: 'Button', key: 'close' })).toBeUndefined()
-  // divider 1 + field 1 + one line of buttons
-  expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(3)
-  expect((await panel.find({ type: 'Input', key: 'q' }))?.props.submitLabel).toBe('ρώτα')
+  for (const [columns, placement, text] of [[60, 'dock', 56], [60, 'inline', 56], [112, 'full', 108], [198, 'full', 110]] as const) {
+    const panel = await $.ui.mount(paneAt(0, 20, columns, placement))
+    expect((await panel.find({ type: 'Box', key: 'column' }))?.props.width).toBe(text)
+    await panel.unmount()
+  }
+  expect((await (await $.ui.mount({ ...paneAt(0, 20, 60), surface: 'desktop' as const })).find({ type: 'Box', key: 'column' }))?.props.width).toBe(60)
+})
+
+test('desktop app: the actions stay buttons with words, only when the point needs them; closed is a text', async ($, on) => {
+  setup(on, { [FILE]: formatThread(DISAGREED) })
+  agents(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(onDesktop)
+  expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Γράψε συμπέρασμα στο chat')
+  expect((await panel.find({ type: 'Button', key: 'send' }))?.props.variant).toBe('primary')
+  expect((await panel.find({ type: 'Button', key: 'keep' }))?.text).toBe("Άσ' το όπως είναι")
+
+  await panel.press({ key: 'keep' })
+
+  expect(await panel.find({ type: 'Button', key: 'send' })).toBeUndefined()
+  expect(await panel.find({ type: 'Button', key: 'keep' })).toBeUndefined()
+  expect(await panel.find({ type: 'Text', text: '✓ Μένει όπως είναι' })).toBeDefined()
 })
 
 test('desktop app: "Expand" and "Close" stay at the bottom, and nothing floats', async ($, on) => {

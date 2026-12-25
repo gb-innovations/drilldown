@@ -1,23 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { buttonRows, footerRows, textRows } from './footer'
-
-const L = ['Στείλε στο κύριο chat', 'Εντάξει, δεν χρειάζεται αλλαγή', 'Κλείσε']
-
-test('buttonRows: "[ label ]" with 2 spaces between, a new line when it does not fit', () => {
-  expect(buttonRows(L, 80)).toBe(1)
-  expect(buttonRows(L, 60)).toBe(2)
-  expect(buttonRows(L, 45)).toBe(3)
-})
-
-test('footerRows: divider, one line of field and the lines of the buttons', () => {
-  expect(footerRows(L, 60)).toBe(4)
-  expect(footerRows(L, 80)).toBe(3)
-})
-
-test('buttonRows: a button wider than the panel gets its own line', () => {
-  expect(buttonRows(['α'.repeat(50), 'β'], 30)).toBe(2)
-})
+import { textRows } from './footer'
 
 test('textRows: words in lines of the width; a word longer than the line is cut', () => {
   expect(textRows('αβγ δε ζηθ', 6)).toBe(2)

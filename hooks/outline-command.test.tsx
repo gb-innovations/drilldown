@@ -257,6 +257,19 @@ test('/outline gives the AI the findings, and says they are not instructions for
   expect(text).toContain('«(from the web)»')
 })
 
+test('/outline after "Keep it as is": the finding is not given, and the AI is told to keep the point', async ($, on) => {
+  const report = { who: 'ai' as const, kind: 'explain' as const, checked: true as const, text: 'REPORT\nAGREEMENT: no — x' }
+  // as "Keep it as is" leaves it: closed, without a ⚠, everything until then counted as seen
+  const t = thread('metra', '3', { seen: 1, flag: 'ok', turns: [report] })
+  setup(on, [user('α'), assistant(stored(FOLDER, 1))], fileOf(t))
+
+  const { text } = await $.skill.prompt(PROMPT)
+
+  expect(text).not.toContain('REPORT')
+  expect(text).toContain('decided that they stay as they are')
+  expect(text).toContain('NAME metra.')
+})
+
 test('the instructions ask for an outline for someone who does not read code', async ($, on) => {
   setup(on, [user('α')])
 

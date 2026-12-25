@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import type { PointThread } from '../types'
 import type { Lang } from './i18n'
 import { parseOutline } from './parse'
-import { conclusionPrompt, langLine, outlinePrompt, verifiedPrompt, VERIFIER_PROMPT } from './prompts'
+import { conclusionPrompt, keptPoints, langLine, outlinePrompt, verifiedPrompt, VERIFIER_PROMPT } from './prompts'
 import { stored } from './testkit'
 
 const OUTLINE = parseOutline(stored('2026-11-29-analysi', 1))
@@ -208,4 +208,22 @@ test('the prompts are in English', () => {
   ]) {
     expect(/[Α-Ωα-ωάέήίόύώ]/.test(p)).toBe(false)
   }
+})
+
+test('outline instructions: the points the user decided to keep are named; without any, nothing is said', () => {
+  const prev = parseOutline('<!--dd:outline folder=f v=1-->\n**t**\n\n1. a <!--dd:a-->\n2. b <!--dd:b-->\n3. c <!--dd:c-->')!
+  const point = (id: string, more: Partial<PointThread>): PointThread => ({ ...T, id, ...more })
+  const kept = keptPoints(prev, {
+    a: point('a', { flag: 'ok' }),
+    // a ⚠ that came after "Keep it as is"
+    b: point('b', { flag: 'ok', conflict: 'x' }),
+    c: point('c', { flag: 'draft' }),
+    gone: point('gone', { flag: 'ok' }),
+  })
+  expect(kept).toEqual(['a'])
+
+  const p = outlinePrompt(EL, prev, '', kept)
+  expect(p).toContain('decided that they stay as they are')
+  expect(p).toContain('NAME a.')
+  expect(outlinePrompt(EL, prev, '', [])).not.toContain('decided that they stay as they are')
 })

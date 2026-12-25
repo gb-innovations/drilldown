@@ -84,18 +84,20 @@ test('a point with a file opens without a call to the AI', async ($, on) => {
   expect(counts.forks.length).toBe(0)
 })
 
-test('"OK" removes the ⚑ and keeps the conversation', async ($, on) => {
+test('"Keep it as is" removes the ⚑ and the ⚠, keeps the conversation, and counts it as seen: the next outline does not get it', async ($, on) => {
   mock.clock(on, { now: NOW })
-  const draft: PointThread = { ...THREAD, flag: 'draft', turns: [...THREAD.turns, { who: 'user', text: 'γιατί;' }, { who: 'ai', kind: 'answer', text: 'γιατί έτσι' }] }
+  const draft: PointThread = { ...THREAD, flag: 'draft', conflict: 'x', turns: [...THREAD.turns, { who: 'user', text: 'γιατί;' }, { who: 'ai', kind: 'answer', text: 'γιατί έτσι' }] }
   const counts = setup(on, { [FILE]: formatThread(draft) })
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
 
-  await (await $.ui.mount(pane)).press({ key: 'ok' })
+  await (await $.ui.mount(pane)).press({ key: 'keep' })
   const t = parseThread(counts.disk.get(FILE) ?? '', THREAD.file)
 
   expect(t.flag).toBe('ok')
+  expect(t.conflict).toBeUndefined()
   expect(t.turns).toEqual(draft.turns)
+  expect(t.seen).toBe(3)
 })
 
 test('nothing from the panel goes into the conversation', async ($, on) => {
@@ -131,20 +133,21 @@ test('a question after a failed explanation is not lost', async ($, on) => {
   expect(t.turns[0]?.text).toBe('τι μετρά;')
 })
 
-test('"OK" while waiting for an answer is not lost', async ($, on) => {
+test('"Keep it as is" while waiting for an answer is not lost, and the answer counts as new for the outline', async ($, on) => {
   mock.clock(on, { now: NOW })
-  const counts = setup(on, { [FILE]: formatThread(THREAD) })
+  const counts = setup(on, { [FILE]: formatThread({ ...THREAD, conflict: 'x' }) })
   const { reportOf } = agents(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
 
   await panel.input({ key: 'q', text: 'γιατί;' })
-  await panel.press({ key: 'ok' })
+  await panel.press({ key: 'keep' })
   await $.agent.report(reportOf(0, 'Αργή απάντηση.\nΣΥΜΦΩΝΙΑ: ναι'))
   const t = parseThread(counts.disk.get(FILE) ?? '', THREAD.file)
 
   expect(t.flag).toBe('ok')
+  expect(t.seen).toBe(2)
   expect(t.turns.map(turn => turn.text)).toEqual(['Μετρά τη θέση σε κάθε frame.', 'γιατί;', 'Αργή απάντηση.\nΣΥΜΦΩΝΙΑ: ναι'])
 })
 
@@ -213,7 +216,7 @@ test('a diagram wider than the panel does not wrap', async ($, on) => {
   expect(await panel.find({ type: 'Text', text: /ολόκληρο στο αρχείο/ })).toBeDefined()
 })
 
-test('the AI learns the panel width', async ($, on) => {
+test('the AI learns the width of the text: the panel without the 4 columns of the icons', async ($, on) => {
   mock.clock(on, { now: NOW })
   setup(on, { [FILE]: formatThread(THREAD) })
   const { spawns } = agents(on)
@@ -222,7 +225,7 @@ test('the AI learns the panel width', async ($, on) => {
 
   await (await $.ui.mount(paneOf(52))).input({ key: 'q', text: 'γιατί;' })
 
-  expect(spawns[0]?.prompt).toContain('52 characters')
+  expect(spawns[0]?.prompt).toContain('48 characters')
 })
 
 type Node = { type?: string; props?: Record<string, unknown>; children?: unknown[] }

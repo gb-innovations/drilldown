@@ -106,7 +106,7 @@ const pane = {
 
 const start = { cwd: '/', surface: 'terminal' as const, isInteractive: true }
 
-test('"Send" fills the input field, does not send', async ($, on) => {
+test('✎ fills the input field, does not send', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -123,8 +123,8 @@ test('"Send" fills the input field, does not send', async ($, on) => {
   expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag).toBe('draft')
 })
 
-test('"Send" for a selection has the tag [selection "…"]', async ($, on) => {
-  const world = setup(on, [THREAD, SELECTION])
+test('✎ for a selection has the tag [selection "…"]', async ($, on) => {
+  const world = setup(on, [THREAD, { ...SELECTION, turns: [...SELECTION.turns, { who: 'user', text: 'κράτα το' }] }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'epilogi-7-12' })
 
@@ -187,20 +187,20 @@ test('the ✓ stays after /compact and resume, goes away only on rewind', async 
 const mark = async (ui: { find: (q: never) => Promise<{ text: string } | undefined> }) =>
   (await ui.find({ type: 'Button', key: 'pou-vrisketai' } as never))?.text
 
-test('"OK" puts ✓ on the outline', async ($, on) => {
-  setup(on)
+test('"Keep it as is" puts ✓ on the outline', async ($, on) => {
+  setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
   expect(await mark(ui)).not.toContain('✓')
 
-  await (await $.ui.mount(pane)).press({ key: 'ok' })
+  await (await $.ui.mount(pane)).press({ key: 'keep' })
 
   expect(await mark(ui)).toContain('✓')
   expect(await mark(ui)).not.toContain('⚑')
 })
 
-test('a closed point: reopening keeps the ✓, a question removes it, "OK" after the answer brings it back', async ($, on) => {
+test('a closed point: reopening keeps the ✓, a question removes it, "Keep it as is" after an answer that disagrees brings it back', async ($, on) => {
   setup(on, [{ ...THREAD, flag: 'ok' }])
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -214,8 +214,8 @@ test('a closed point: reopening keeps the ✓, a question removes it, "OK" after
   expect(await mark(ui)).not.toContain('✓')
   expect(await mark(ui)).toContain('⚑ «και τώρα;»')
 
-  await $.agent.report(reportOf(0, 'Ναι.\nΣΥΜΦΩΝΙΑ: ναι'))
-  await panel.press({ key: 'ok' })
+  await $.agent.report(reportOf(0, 'Όχι.\nΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια'))
+  await panel.press({ key: 'keep' })
   expect(await mark(ui)).toContain('✓')
 })
 
@@ -234,15 +234,15 @@ test('a question after a sent message removes the ✓', async ($, on) => {
   expect(await mark(ui)).toContain('⚑')
 })
 
-test('"OK" while the answer runs, then the answer disagrees: ⚠ and no ✓', async ($, on) => {
-  setup(on)
+test('"Keep it as is" while the answer runs, then the answer disagrees: ⚠ and no ✓', async ($, on) => {
+  setup(on, [{ ...THREAD, conflict: 'x' }])
   const { reportOf } = agents(on)
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
   await panel.input({ key: 'q', text: 'σωστό;' })
-  await panel.press({ key: 'ok' })
+  await panel.press({ key: 'keep' })
   expect(await mark(ui)).toContain('✓')
 
   await $.agent.report(reportOf(0, 'Όχι ακριβώς.\nΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια'))
@@ -269,7 +269,7 @@ const queued = (text: string) => ({
 
 const flagOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag
 
-test('"Send", then the message arrives: ⚑ goes, ✓ appears', async ($, on) => {
+test('✎, then the message arrives: ⚑ goes, ✓ appears', async ($, on) => {
   const world = setup(on)
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
@@ -286,19 +286,21 @@ test('"Send", then the message arrives: ⚑ goes, ✓ appears', async ($, on) =>
   expect(await mark(ui)).not.toContain('⚑')
 })
 
-test('"OK", then "Send" with the text discarded: the ✓ stays', async ($, on) => {
-  const world = setup(on, [{ ...THREAD, flag: 'ok' }])
+test('the conclusion written, then "Keep it as is" and the text discarded: the ✓ stays', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
 
-  await (await $.ui.mount(pane)).press({ key: 'send' })
+  const panel = await $.ui.mount(pane)
+  await panel.press({ key: 'send' })
+  await panel.press({ key: 'keep' })
 
   expect(flagOf(world)).toBe('ok')
   expect(await mark(ui)).toContain('✓')
 })
 
-test('a second "Send" of a sent point: ✓ only after the message arrives', async ($, on) => {
+test('a second ✎ of a sent point: ✓ only after the message arrives', async ($, on) => {
   // THREAD has a question after the first send (flag draft)
   const world = setup(on)
   world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
@@ -348,12 +350,14 @@ test('a message typed while the chat works closes the point too', async ($, on) 
   expect(await mark(ui)).not.toContain('⚑')
 })
 
-test('"OK", "Send", the message arrives: the flag stays ok', async ($, on) => {
-  const world = setup(on, [{ ...THREAD, flag: 'ok' }])
+test('the conclusion written, "Keep it as is", then the message arrives: the flag stays ok', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
-  await (await $.ui.mount(pane)).press({ key: 'send' })
+  const panel = await $.ui.mount(pane)
+  await panel.press({ key: 'send' })
+  await panel.press({ key: 'keep' })
 
   const text = world.fills[0]?.text ?? ''
   world.messages.push(user(text))
@@ -363,9 +367,25 @@ test('"OK", "Send", the message arrives: the flag stays ok', async ($, on) => {
   expect(await mark(ui)).toContain('✓')
 })
 
+type Finds = { find: (q: never) => Promise<{ text: string } | undefined> }
+
+/** The icons under the size mark, from top to bottom. */
+const column = async (panel: Finds): Promise<string[]> => {
+  const icons: string[] = []
+  for (const key of ['send', 'keep', 'done']) {
+    const box = await panel.find({ type: 'Box', key: `mark-${key}` } as never)
+    if (box !== undefined) {
+      // its text is the icon and then its name
+      icons.push(box.text.trim().slice(0, 1))
+    }
+  }
+
+  return icons
+}
+
 const conflictOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).conflict
 
-test('an answer whose agreement line says no puts ⚠ on the outline, a line in the panel and "Send the fix"', async ($, on) => {
+test('an answer whose agreement line says no puts ⚠ on the outline, a line in the panel, and ✎ and = in the column', async ($, on) => {
   const world = setup(on)
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -380,20 +400,20 @@ test('an answer whose agreement line says no puts ⚠ on the outline, a line in 
   expect(conflictOf(world)).toBe('δύο κομμάτια')
   expect((await ui.find({ type: 'Button', key: 'pou-vrisketai' }))?.text).toContain('⚠')
   expect(await panel.find({ type: 'Text', text: '⚠ Τα δεδομένα διαφωνούν: δύο κομμάτια' })).toBeDefined()
-  expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Στείλε τη διόρθωση στο κύριο chat')
+  expect(await column(panel)).toEqual(['✎', '='])
 })
 
-test('"OK" clears the ⚠', async ($, on) => {
+test('"Keep it as is" clears the ⚠', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
 
-  await (await $.ui.mount(pane)).press({ key: 'ok' })
+  await (await $.ui.mount(pane)).press({ key: 'keep' })
 
   expect(conflictOf(world)).toBeUndefined()
 })
 
-test('"Send the fix" asks the AI for the fix', async ($, on) => {
+test('"Write conclusion in chat" with a ⚠ asks the AI for the fix', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -404,7 +424,7 @@ test('"Send the fix" asks the AI for the fix', async ($, on) => {
 })
 
 
-test('"Send" with no earlier call to the model (after resume): the conclusion comes from the session model', async ($, on) => {
+test('✎ with no earlier call to the model (after resume): the conclusion comes from the session model', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   world.noFork = true
   await $.session.start(start)
@@ -420,32 +440,54 @@ test('"Send" with no earlier call to the model (after resume): the conclusion co
 
 const full = { ...pane, props: { ...pane.props, placement: 'full' as const } }
 
-/** The label of the panel's "OK" button. */
-const okText = async (panel: { find: (q: never) => Promise<{ text: string } | undefined> }) =>
-  (await panel.find({ type: 'Button', key: 'ok' } as never))?.text
-
-test('"OK" in full window: the button reads ✓ Κλειστό', async ($, on) => {
-  setup(on)
-  await $.session.start(start)
-  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
-  const panel = await $.ui.mount(full)
-  expect(await okText(panel)).toBe('Εντάξει, δεν χρειάζεται αλλαγή')
-
-  await panel.press({ key: 'ok' })
-
-  expect(await okText(panel)).toBe('✓ Κλειστό')
-})
-
-test('a question reopens: the button reads OK again', async ($, on) => {
-  setup(on, [{ ...THREAD, flag: 'ok' }])
-  agents(on)
+test('the column has only what the point needs: nothing after an explanation, ✎ after a question, ✎ and = with a ⚠', async ($, on) => {
+  setup(on, [{ ...THREAD, flag: 'none', turns: [THREAD.turns[0]!] }])
+  const { reportOf } = agents(on)
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
-  expect(await okText(panel)).toBe('✓ Κλειστό')
+  expect(await column(panel)).toEqual([])
+
+  await panel.input({ key: 'q', text: 'σωστό;' })
+  expect(await column(panel)).toEqual(['✎'])
+
+  await $.agent.report(reportOf(0, 'Όχι ακριβώς.\nΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια'))
+  expect(await column(panel)).toEqual(['✎', '='])
+})
+
+test('a ⚠ from the explanation, with no question: ✎ and =', async ($, on) => {
+  setup(on, [{ ...THREAD, flag: 'none', turns: [THREAD.turns[0]!], conflict: 'x' }])
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+
+  expect(await column(await $.ui.mount(pane))).toEqual(['✎', '='])
+})
+
+test('"Keep it as is", at the side and in full window: a ✓ that says so takes the place of the icons', async ($, on) => {
+  setup(on, [{ ...THREAD, conflict: 'x' }])
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(full)
+
+  await panel.press({ key: 'keep' })
+
+  expect(await column(panel)).toEqual(['✓'])
+  expect(await panel.find({ type: 'Text', text: ' Μένει όπως είναι ' })).toBeDefined()
+  await panel.unmount()
+  expect(await column(await $.ui.mount(pane))).toEqual(['✓'])
+})
+
+test('a sent point: a ✓ that says it was sent; a question brings ✎ back', async ($, on) => {
+  const world = setup(on, [{ ...THREAD, flag: 'none' }])
+  agents(on)
+  world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+  expect(await column(panel)).toEqual(['✓'])
+  expect(await panel.find({ type: 'Text', text: ' Στάλθηκε στο chat ' })).toBeDefined()
 
   await panel.input({ key: 'q', text: 'και τώρα;' })
 
-  expect(await okText(panel)).toBe('Εντάξει, δεν χρειάζεται αλλαγή')
+  expect(await column(panel)).toEqual(['✎'])
 })
-

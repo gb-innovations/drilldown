@@ -43,7 +43,7 @@ export type PointThread = {
   flag: 'none' | 'draft' | 'ok'
   /** sent to the main chat (keeps the ✓ even after /compact) */
   sent?: true
-  /** how many messages were given to the AI for the latest version of the outline */
+  /** how many messages need not go to the next outline: they were given to an earlier one, or the user kept the point as it is */
   seen?: number
   /** the search or the check found that the data disagree with the point: the reason (⚠) */
   conflict?: string

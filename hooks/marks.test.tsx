@@ -46,7 +46,7 @@ test('marksFor: ✓ when sent or OK, and no question since', () => {
     flag: 'draft',
   }
 
-  // "OK", never sent
+  // "Keep it as is", never sent
   expect(marksFor({ ...t, flag: 'ok' }, false).isDone).toBe(true)
   // sent
   expect(marksFor({ ...t, flag: 'none' }, true).isDone).toBe(true)
@@ -54,7 +54,7 @@ test('marksFor: ✓ when sent or OK, and no question since', () => {
   expect(marksFor({ ...t, flag: 'none' }, false).isDone).toBe(false)
   // sent, then a question
   expect(marksFor(t, true)).toEqual({ count: 3, draft: 'μία φορά ανά σκηνή', isDone: false })
-  // a disagreeing answer that arrived after "OK"
+  // a disagreeing answer that arrived after "Keep it as is"
   expect(marksFor({ ...t, flag: 'ok', conflict: 'x' }, false).isDone).toBe(false)
   // "Send the fix": the ✓ of the sent message stays beside the ⚠
   expect(marksFor({ ...t, flag: 'none', conflict: 'x' }, true).isDone).toBe(true)

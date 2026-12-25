@@ -25,7 +25,7 @@ export const lastOutline = (messages: readonly SessionMessage[]): Outline | null
   return m === undefined ? null : parseOutline(m.text)
 }
 
-/** Whether a text names the point's file (as "Send" writes it: the path, so after a slash). */
+/** Whether a text names the point's file (as ✎ writes it: the path, so after a slash). */
 export const namesFile = (text: string, t: PointThread): boolean => t.file !== '' && text.includes(`/${t.file}`)
 
 /** The points whose file is mentioned in a user message (they were sent to the main chat). */

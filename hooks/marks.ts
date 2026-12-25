@@ -1,4 +1,4 @@
-// The marks next to each point: ⚠ the data disagree, ◆N discussion, ⚑ «…» not sent, ✓ closed (sent or OK, no question since).
+// The marks next to each point: ⚠ the data disagree, ◆N discussion, ⚑ «…» not sent, ✓ closed (sent or kept as is, no question since).
 import type { PointThread } from '../types'
 
 export type Marks = { count: number; draft?: string; isDone: boolean; conflict?: true }
@@ -7,8 +7,8 @@ const DRAFT_LENGTH = 40
 
 /**
  * `⚑` only when the user wrote something and did not close it; it shows their last phrase.
- * `✓` when the point is closed: sent to the main chat or marked "OK", and no question since (a question makes the
- * flag `draft`). A `⚠` with flag `ok` comes from an answer that arrived after "OK" (which clears the `⚠`): not closed.
+ * `✓` when the point is closed: sent to the main chat or "Keep it as is", and no question since (a question makes the
+ * flag `draft`). A `⚠` with flag `ok` comes from an answer that arrived after "Keep it as is" (which clears the `⚠`): not closed.
  */
 export const marksFor = (t: PointThread | undefined, isSent: boolean): Marks => {
   if (t === undefined) {

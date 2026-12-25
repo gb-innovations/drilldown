@@ -9,7 +9,7 @@ import { latin, pointFile } from './names'
 import { plainCell, reflow, splitMarkdown, tableWidth } from './fit'
 import { agreementOf } from './agreement'
 import { FACTS, FACTS_EN } from './facts'
-import { footerRows, textRows } from './footer'
+import { FOOTER_ROWS, textRows } from './footer'
 import { TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
 import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL, markPieces, marksFor, markText } from './marks'
@@ -29,10 +29,13 @@ const FULL_BACKGROUND = 'userMessageBackground'
 /** In full window the text reaches up to here: longer lines are hard to read. */
 const FULL_COLUMNS = 110
 /**
- * The size mark and the empty column before it, which takes the click too. Two arrows each, away from each other or
- * towards each other: Unicode has no single character with arrows pointing inwards (⤡ is ⤢ on the other diagonal).
+ * An icon of the column under the ✕, with the empty columns next to it, which take the click too. The size mark has two
+ * arrows, away from each other or towards each other: Unicode has no single character with arrows pointing inwards (⤡ is
+ * ⤢ on the other diagonal).
  */
 const MARK_COLUMNS = 3
+/** The first action on the point: an empty line under the size mark, so that a click meant for one does not hit the other. */
+const ACTIONS_ROW = 2
 
 /** The "Expand / Shrink" choice, kept for good (also in new conversations). */
 const FULL_KEY = 'paneFull'
@@ -100,13 +103,13 @@ type Job = { id: string; kind: WorkKind; fact?: number; wait?: number; started?:
 const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, Job>)
 /** Point → the question the panel did not take: drawn again in its field, so the user does not type it again. */
 const unsentState = atom({ plugin: 'drilldown', key: 'unsent' } as const, {} as Record<string, string>)
-/** The points sent to the main chat (kept by register.tsx): with "OK", one of the two ways a point is closed. */
+/** The points sent to the main chat (kept by register.tsx): with "Keep it as is", one of the two ways a point is closed. */
 const sentState = atom({ plugin: 'drilldown', key: 'sent' } as const, [] as string[])
 
 /** Panel work in the background: an explanation or an answer from the data. */
 type WorkKind = 'explain' | 'answer'
 
-/** Points that are starting something right now (click, question, "Send"): checked before every await. */
+/** Points that are starting something right now (click, question, ✎): checked before every await. */
 const claimed = new Set<string>()
 const claim = (id: string): boolean => {
   if (claimed.has(id)) {
@@ -720,8 +723,11 @@ export async function ask($: EngineInterface, id: string, text: string): Promise
 export const pointTextOf = (outline: Outline | null, t: PointThread): string =>
   outline?.points.find(p => p.id === t.id)?.text ?? t.turns.find(x => x.kind === 'explain')?.text ?? t.label
 
-/** "OK, no change needed": the `⚑` and the `⚠` go away, the conversation stays. */
-export async function markOk($: EngineInterface, id: string): Promise<void> {
+/**
+ * "Keep it as is": the `⚑` and the `⚠` go away, the conversation stays. What was said until now counts as seen, so the
+ * next outline does not get the finding the user decided against.
+ */
+export async function keepPoint($: EngineInterface, id: string): Promise<void> {
   const outline = lastOutline(await $.session.messages())
   if (outline === null || outline.folder === null || (await read($, threadsState))[id] === undefined) {
     $.ui.toast((await textsOf($)).noThread)
@@ -733,16 +739,15 @@ export async function markOk($: EngineInterface, id: string): Promise<void> {
     }
     const { conflict: _, ...rest } = t
 
-    return { ...rest, flag: 'ok' }
+    return { ...rest, flag: 'ok', seen: t.turns.length }
   })
-  await reveal($, id, 'end')
 }
 
 /** The tag put in front of the message in the main chat. */
 const tagOf = (t: PointThread, tx: Texts): string => tx.tag({ label: t.label, path: t.path, isSelection: t.id.startsWith('epilogi-') })
 
 /**
- * "Send to main chat": the AI writes in 1–2 sentences what the user concluded, and the mod
+ * "Write conclusion in chat": the AI writes in 1–2 sentences what the user concluded, and the mod
  * puts it in the main chat's input field, without sending it. The user presses Enter.
  */
 export async function sendToMain($: EngineInterface, id: string): Promise<void> {
@@ -1082,7 +1087,10 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const waiting = (key: string, text: string) =>
     drawsClient && 'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
   // The text fills the panel's width; in full window up to FULL_COLUMNS. The agent gets the same width.
-  const column = e.props.placement === 'full' ? Math.min(width, FULL_COLUMNS) : width
+  // In the terminal the icons on the right have their own columns, also while there are none: the text does not wrap again
+  // when one appears.
+  const textWidth = isTerminal ? Math.max(1, width - MARK_COLUMNS - 1) : width
+  const column = e.props.placement === 'full' ? Math.min(textWidth, FULL_COLUMNS) : textWidth
   paneColumns = column
   // The wait's line, always as tall as its longest form, so that the fact below it does not move. Where Client exists it
   // asks for fresh numbers every second (meter.tsx); elsewhere the numbers are those of this render.
@@ -1160,11 +1168,6 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // given to mods; this one follows dark and light themes (#373737 / #f0f0f0, measured in the terminal, 7/12/2026).
   const ground = isFull && isTerminal ? { backgroundColor: FULL_BACKGROUND } : {}
   // The bottom part: at the side it always stays on the last visible lines; elsewhere at the end, as before.
-  const labels = [
-    t?.conflict === undefined ? tx.send : tx.sendFix,
-    // the bottom row is always on screen (the title is not, after "OK" scrolls to the end): it says the point is closed
-    t !== undefined && marksFor(t, sent.includes(id)).isDone ? tx.closed : tx.ok,
-  ]
   // terminal only: the approach was tested there; the desktop app measures and paints differently. In full window the
   // same as at the side.
   const docked = isTerminal && (e.props.placement === 'dock' || e.props.placement === 'full')
@@ -1172,7 +1175,6 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // move the window (it does so without repainting, and the bottom part would be lost).
   const at = Math.max(0, e.props.scroll.offset)
   const { bodyRows } = e.props.scroll
-  const rows = footerRows(labels, width)
   // no `rows`: the field grows with the text, and Claude Code writes only "⏎ ask" next to it, not "\⏎ new line" too
   const input = (
     <Input
@@ -1183,15 +1185,31 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       onSubmit={value => (isTerminal && value.endsWith('\\') ? newLine($, id, value) : ask($, id, value))}
     />
   )
+  // What can be done with the point, only when there is something to do. With nothing asked and no ⚠ the AI would make up a
+  // conclusion in the user's name; "Keep it as is" is the answer to a ⚠.
+  const isDone = t !== undefined && marksFor(t, sent.includes(id)).isDone
+  const canKeep = !isDone && t?.conflict !== undefined
+  const canSend = canKeep || (!isDone && t !== undefined && t.turns.some(turn => turn.who === 'user'))
+  const done = isDone ? (t?.flag === 'ok' ? tx.kept : tx.sent) : null
+  // outside the terminal: buttons with words at the end of the text
   // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
-      <Button key="send" onPress={() => sendToMain($, id)}>
-        {labels[0]}
-      </Button>
-      <Button key="ok" onPress={() => markOk($, id)}>
-        {labels[1]}
-      </Button>
+      {canSend
+        ? [
+            <Button key="send" variant="primary" onPress={() => sendToMain($, id)}>
+              {tx.send}
+            </Button>,
+          ]
+        : []}
+      {canKeep
+        ? [
+            <Button key="keep" onPress={() => keepPoint($, id)}>
+              {tx.keep}
+            </Button>,
+          ]
+        : []}
+      {done === null ? [] : [<Text key="done" dimColor>{`✓ ${done}`}</Text>]}
       {e.surface === 'desktop'
         ? [
             <Button key="size" onPress={() => setFull($, !isFull)}>
@@ -1199,13 +1217,39 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
             </Button>,
           ]
         : []}
-      {isTerminal
-        ? []
-        : [
-            <Button key="close" role="dismiss" onPress={() => closePanel($)}>
-              {tx.close}
-            </Button>,
-          ]}
+      <Button key="close" role="dismiss" onPress={() => closePanel($)}>
+        {tx.close}
+      </Button>
+    </Box>
+  )
+  // The terminal's icons, in a column under the ✕. With the pointer on one, its name opens to its left and both are one
+  // yellow strip. A Button swaps its two colors under the pointer by itself, so its text asks for them the other way round.
+  const icon = (key: string, row: number, glyph: string, name: string, onPress?: () => unknown) => (
+    <Box key={`mark-${key}`} position="absolute" top={row} left={Math.max(0, width - MARK_COLUMNS)} width={MARK_COLUMNS} height={1}>
+      {onPress === undefined ? (
+        <Text key={key} dimColor hover={{ dimColor: false, backgroundColor: BADGE_BACKGROUND, color: BADGE_TEXT }}>
+          {glyph}
+        </Text>
+      ) : (
+        <Button key={key} plain label={name} onPress={onPress}>
+          <Text hover={{ backgroundColor: BADGE_TEXT, color: BADGE_BACKGROUND }}>{glyph}</Text>
+        </Button>
+      )}
+      {/* no key of its own: a hidden Box with a key would wait for the pointer on itself */}
+      <Box
+        position="absolute"
+        top={0}
+        right={MARK_COLUMNS}
+        width={Math.max(1, Math.min(name.length + 2, width - MARK_COLUMNS))}
+        height={1}
+        display="none"
+        hover={{ display: 'flex' }}
+        backgroundColor={BADGE_BACKGROUND}
+      >
+        <Text wrap="truncate-end" color={BADGE_TEXT}>
+          {` ${name} `}
+        </Text>
+      </Box>
     </Box>
   )
   // The panel's first line in the terminal: it floats on the first visible line, so that the size mark stays exactly
@@ -1216,11 +1260,10 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       <Box key="heading" position="absolute" top={0} left={0} width={Math.max(1, width - MARK_COLUMNS - 1)} height={1}>
         {header(true)}
       </Box>
-      <Box key="mark" position="absolute" top={0} left={Math.max(0, width - MARK_COLUMNS)}>
-        <Button key="size" plain label={isFull ? tx.shrink : tx.expand} onPress={() => setFull($, !isFull)}>
-          <Text>{(isFull ? '↗↙' : '↙↗').padStart(MARK_COLUMNS)}</Text>
-        </Button>
-      </Box>
+      {icon('size', 0, isFull ? ' ↗↙' : ' ↙↗', isFull ? tx.shrink : tx.expand, () => setFull($, !isFull))}
+      {canSend ? [icon('send', ACTIONS_ROW, ' ✎ ', tx.send, () => sendToMain($, id))] : []}
+      {canKeep ? [icon('keep', ACTIONS_ROW + 1, ' = ', tx.keep, () => keepPoint($, id))] : []}
+      {done === null ? [] : [icon('done', ACTIONS_ROW, ' ✓ ', done)]}
     </Box>
   )
 
@@ -1393,7 +1436,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       </Box>
       {docked
         ? [
-            <Box key="room" height={rows} />,
+            <Box key="room" height={FOOTER_ROWS} />,
             // Floating on the last visible lines: on every scroll the panel repaints with the new position. It hangs from
             // the bottom edge, so it grows upwards with the field. What it hangs from has no height: a box over the whole
             // window would take the clicks on the text (tested in a terminal, 25/12/2026).
@@ -1407,11 +1450,10 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
                 </Box>
                 <Text dimColor>{'─'.repeat(width)}</Text>
                 {input}
-                {buttons}
               </Box>
             </Box>,
           ]
-        : [<Text> </Text>, input, buttons, <Box key="room" height={0} />]}
+        : [<Text> </Text>, input, ...(isTerminal ? [] : [buttons]), <Box key="room" height={0} />]}
       {isTerminal ? [top] : []}
     </Box>
   )

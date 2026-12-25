@@ -9,7 +9,7 @@ import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
 import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, PANE, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, waitLine, withOwnRowHidden } from './panel'
 import { countUse } from './progress'
-import { outlinePrompt, panelFindings, type Prompted } from './prompts'
+import { keptPoints, outlinePrompt, panelFindings, type Prompted } from './prompts'
 import { refreshLang, TEXT, type Lang } from './i18n'
 import { createLiveMemory, liveStream } from './live'
 import { OUTLINE_LABEL } from './marks'
@@ -62,9 +62,9 @@ async function loadState($: EngineInterface): Promise<void> {
 }
 
 /**
- * A message the user sent reached the main chat: the points it names (by their file, as "Send" writes it) and that
- * still have a `⚑` are closed. This happens here and not when "Send" fills the field, because the user may still
- * discard that text. A point marked "OK" keeps its flag, so its ✓ survives a rewind of the message.
+ * A message the user sent reached the main chat: the points it names (by their file, as ✎ writes it) and that
+ * still have a `⚑` are closed. This happens here and not when ✎ fills the field, because the user may still
+ * discard that text. A point the user kept as it is keeps its flag, so its ✓ survives a rewind of the message.
  */
 async function closeSent($: EngineInterface, said: string): Promise<void> {
   // in memory first: most messages name no point, and then the transcript is not read
@@ -202,10 +202,11 @@ export const register: Register = on => {
     prompted = null
     try {
       if (prev?.folder) {
-        const found = panelFindings(prev, await readThreads($, prev.folder))
+        const threads = await readThreads($, prev.folder)
+        const found = panelFindings(prev, threads)
         prompted = found.prompted
 
-        return { text: outlinePrompt(await read($, langState), prev, found.text) }
+        return { text: outlinePrompt(await read($, langState), prev, found.text, keptPoints(prev, threads)) }
       }
     } catch {
       // without the findings, the outline is written as before

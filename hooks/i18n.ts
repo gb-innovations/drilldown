@@ -53,11 +53,13 @@ export type Texts = {
   shrink: string
   /** What Enter does in the field, next to Claude Code's ⏎: it asks the panel, not the main chat. */
   submit: string
+  /** The AI writes what the user concluded (with a ⚠: the fix) in the main chat's field. */
   send: string
-  sendFix: string
-  ok: string
-  /** The "OK" button while the point is closed (sent or marked OK, no question since). */
-  closed: string
+  /** Closes a point with a ⚠: the user decided that it stays as it is. */
+  keep: string
+  /** A closed point, by how it closed: its message reached the main chat, or "Keep it as is". */
+  sent: string
+  kept: string
   placeholder: string
   writing: string
   searching: string
@@ -123,10 +125,10 @@ export const TEXT: Record<Ui, Texts> = {
     expand: 'Μεγάλωσε',
     shrink: 'Μίκρυνε',
     submit: 'ρώτα',
-    send: 'Στείλε στο κύριο chat',
-    sendFix: 'Στείλε τη διόρθωση στο κύριο chat',
-    ok: 'Εντάξει, δεν χρειάζεται αλλαγή',
-    closed: '✓ Κλειστό',
+    send: 'Γράψε συμπέρασμα στο chat',
+    keep: "Άσ' το όπως είναι",
+    sent: 'Στάλθηκε στο chat',
+    kept: 'Μένει όπως είναι',
     placeholder: 'γράψε σχόλιο ή ερώτηση…',
     writing: 'γράφει',
     searching: 'Ψάχνω και ελέγχω',
@@ -181,10 +183,10 @@ export const TEXT: Record<Ui, Texts> = {
     expand: 'Expand',
     shrink: 'Shrink',
     submit: 'ask',
-    send: 'Send to main chat',
-    sendFix: 'Send the fix to main chat',
-    ok: 'OK, no change needed',
-    closed: '✓ Closed',
+    send: 'Write conclusion in chat',
+    keep: 'Keep it as is',
+    sent: 'Sent to chat',
+    kept: 'Kept as is',
     placeholder: 'write a comment or question…',
     writing: 'writing',
     searching: 'Searching and checking',
