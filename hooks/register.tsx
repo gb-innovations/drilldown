@@ -7,7 +7,7 @@ import { hasFreshFindings, hasNewSince, isCompacted, lastOutline, markNew, names
 import { folderName, freeName } from './names'
 import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
-import { changeThread, drillCommand, forgetTyped, GUARD_REASON, guardTool, isRemembered, openPoint, PANE, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, waitLine, withOwnRowHidden } from './panel'
+import { changeThread, drillCommand, forgetTyped, GUARD_REASON, guardTool, isRemembered, openPoint, PANE, renderPanel, settleThreads, setupPanelAgent, takeReport, waitLine, withOwnRowHidden } from './panel'
 import { countUse } from './progress'
 import { keptPoints, outlinePrompt, panelFindings, type Prompted } from './prompts'
 import { refreshLang, TEXT, type Lang } from './i18n'
@@ -413,15 +413,8 @@ export const register: Register = on => {
   // The panel's agent is not offered to the main model: only the panel starts it.
   on('agent.offer', { agent: 'drilldown:verifier' }, () => ({ isOffered: false })).catch(() => ({ isOffered: false }))
 
-  // Guard for the panel's agents: only reading and computing. On failure it denies for the agents we know.
+  // Guard for the panel's agents: no editing, no agents, no messages. On failure it denies for the agents we know.
   on('tool.check', ($, e, next) => guardTool($, e, () => next(e))).catch(($, e, next) =>
-    (e.agentId !== undefined && isRemembered(e.agentId)) || e.tool === 'mcp__drilldown__compute' ? { decision: 'deny' as const, reason: GUARD_REASON } : next(e),
+    e.agentId !== undefined && isRemembered(e.agentId) ? { decision: 'deny' as const, reason: GUARD_REASON } : next(e),
   )
-
-  // The compute tool: only the panel's agent sees it, and it runs every command inside the sandbox.
-  on('tool.offer', { tool: 'mcp__drilldown__compute' }, ($, e) => ({ isOffered: e.subagentType === 'drilldown:verifier' })).catch(() => ({ isOffered: false }))
-  on('tool.run', { tool: 'mcp__drilldown__compute' }, ($, e) => runCompute($, e as { agentId?: string; command?: unknown })).catch(() => ({
-    deny: 'The compute tool failed.',
-  }))
-
 }

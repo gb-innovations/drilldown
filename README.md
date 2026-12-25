@@ -10,7 +10,7 @@ In a long session, every "is that right?" or "why?" goes into the main chat: the
 
 - **`/drilldown:outline`** asks Claude for an outline of the conversation: numbered points, sub-points and open questions. In the terminal you can type `/outline` and press Enter: the command menu completes it. In the fullscreen terminal layout, every point is clickable.
 - **Click a point** and the **Details** panel opens beside the chat with an explanation of that point. Ask follow-up questions there: nothing you ask goes into the main chat.
-- **Answers come from the data.** A read-only agent checks every claim against your files and the conversation, and marks it:
+- **Answers come from the data.** An agent checks every claim against your files and the conversation, and marks it:
   - ✓ confirmed in the data
   - ✗ wrong
   - ○ not found
@@ -49,14 +49,13 @@ To update: `claude plugin marketplace update drilldown && claude plugin update d
 
 ## Requirements
 
-- **Claude Code 2.1.339 or later.** drilldown is a mod (a plugin with a hooks module), and it was tested on 2.1.339 and 2.1.340.
+- **Claude Code 2.1.339 or later.** drilldown is a mod (a plugin with a hooks module), and it was tested on 2.1.339, 2.1.340 and 2.1.358.
 - **Fullscreen terminal layout for clickable points.** Elsewhere the outline shows as plain text, and `/drill <number>` opens a point.
-- **macOS for calculations.** The panel's agent runs its calculations (python3, jq, grep, wc) in a macOS sandbox (`sandbox-exec`), with no network and no writes outside its own temporary folder. On other systems it has read-only Bash only.
 
 ## Cost, limits and privacy
 
 - **Each explanation or answer runs a background agent on your account, with the same model as your session, so it uses tokens.** A check has no step limit: a point that needs a lot of searching can take several minutes. At most two checks run at the same time.
-- **The agent can only read.** It cannot edit files, write files outside its temporary folder, start other agents or send messages. Web search and fetch go through your normal permission rules.
+- **The agent has the permissions of your main chat.** Everything it does, its Bash commands and web searches included, goes through your permission rules and mode, and Claude Code asks you where it would ask in the main chat. It has no tools for editing files, starting other agents or sending messages, and it is told to only read. As in the main chat, Bash is harder to control than the file tools: a command that your permissions let run can still write a file, or read one that a `Read` rule denies.
 - **Everything stays on your machine** in `~/.claude/drilldown`. drilldown sends nothing anywhere beyond the model calls Claude Code makes for it and the web searches your rules allow.
 
 ## Language
