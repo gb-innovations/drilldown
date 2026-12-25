@@ -7,7 +7,7 @@ import { hasFreshFindings, hasNewSince, isCompacted, lastOutline, markNew, names
 import { folderName, freeName } from './names'
 import { renderOutline } from './outline-view'
 import { headerOf, parseOutline, setHeader, stripMarkers } from './parse'
-import { changeThread, drillCommand, GUARD_REASON, guardTool, isRemembered, openPoint, PANE, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, waitLine, withOwnRowHidden } from './panel'
+import { changeThread, drillCommand, forgetTyped, GUARD_REASON, guardTool, isRemembered, openPoint, PANE, renderPanel, runCompute, settleThreads, setupPanelAgent, takeReport, waitLine, withOwnRowHidden } from './panel'
 import { countUse } from './progress'
 import { keptPoints, outlinePrompt, panelFindings, type Prompted } from './prompts'
 import { refreshLang, TEXT, type Lang } from './i18n'
@@ -392,6 +392,7 @@ export const register: Register = on => {
     const closed = await next(e)
     if (e.id === 'drilldown') {
       // the panel has already closed; an error here only leaves the background in place
+      forgetTyped()
       await update($, openState, () => null).catch(() => undefined)
     }
 

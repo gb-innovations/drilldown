@@ -47,6 +47,12 @@ type World = {
   disk: Map<string, string>
   fills: { text: string; mode?: string }[]
   submits: number
+  /** the panes the mod closed */
+  closes: string[]
+  /** what the user does while the AI writes the conclusion */
+  meanwhile?: () => Promise<unknown>
+  /** no input field takes the text (e.g. a dialog is open) */
+  noField: boolean
   forks: string[]
   noFork: boolean
   completes: { model: string; prompt: string }[]
@@ -54,7 +60,7 @@ type World = {
 
 const setup = (on: On, threads: PointThread[] = [THREAD]): World => {
   language(on, () => 'Greek')
-  const world: World = { messages: [user('α'), assistant(RAW)], disk: new Map(), fills: [], submits: 0, forks: [], noFork: false, completes: [] }
+  const world: World = { messages: [user('α'), assistant(RAW)], disk: new Map(), fills: [], submits: 0, closes: [], noField: false, forks: [], noFork: false, completes: [] }
   mock.env(on, { HOME })
   mock.clock(on, { now: NOW })
   on('session.root', () => ({ value: '/work/my-project' }))
@@ -64,8 +70,14 @@ const setup = (on: On, threads: PointThread[] = [THREAD]): World => {
   on('command.register', () => ({ value: { command: 'drill' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('model.fork', (_, e) => {
+  on('ui.close', (_, e) => {
+    world.closes.push(e.id)
+
+    return { value: undefined }
+  })
+  on('model.fork', async (_, e) => {
     world.forks.push(String(e.prompt))
+    await world.meanwhile?.()
     if (world.noFork) {
       return { value: { isAnswered: false as const, reason: 'nothing-to-fork' as const } }
     }
@@ -79,6 +91,9 @@ const setup = (on: On, threads: PointThread[] = [THREAD]): World => {
     return { value: { isAnswered: true as const, text: 'Θέλω πέντε επαναλήψεις.', usage: USAGE } }
   })
   on('prompt.fill', (_, e) => {
+    if (world.noField) {
+      return { isFilled: false }
+    }
     world.fills.push({ text: e.text, mode: e.mode })
 
     return { isFilled: true, text: e.text, cursor: e.text.length }
@@ -121,6 +136,85 @@ test('✎ fills the input field, does not send', async ($, on) => {
   expect(world.submits).toBe(0)
   // the point closes only when the message reaches the chat: the user may still discard the text
   expect(parseThread(world.disk.get(FILE) ?? '', THREAD.file).flag).toBe('draft')
+})
+
+test('✎ closes the panel once the conclusion is in the field, at the side and in full window', async ($, on) => {
+  const world = setup(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  for (const placement of ['dock', 'full'] as const) {
+    world.closes = []
+    // still open while the AI writes
+    let whileWriting: string[] | undefined
+    world.meanwhile = async () => (whileWriting = [...world.closes])
+    await ui.press({ key: 'pou-vrisketai' })
+    const panel = await $.ui.mount({ ...pane, props: { ...pane.props, placement } })
+
+    await panel.press({ key: 'send' })
+
+    expect(whileWriting).toEqual([])
+    expect(world.closes).toEqual(['drilldown'])
+    await panel.unmount()
+  }
+  expect(world.fills.length).toBe(2)
+})
+
+test('✎ leaves the panel open when the user moved to another point meanwhile', async ($, on) => {
+  const world = setup(on)
+  agents(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  world.meanwhile = () => ui.press({ key: 'metra' })
+
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+
+  expect(world.fills.length).toBe(1)
+  expect(world.closes).toEqual([])
+})
+
+test('✎ leaves the panel open when its field has a question not sent yet: closing would lose it', async ($, on) => {
+  const world = setup(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+  world.meanwhile = () => panel.input({ key: 'q', text: 'μισή ερώτ', kind: 'change' })
+  await panel.press({ key: 'send' })
+  expect(world.fills.length).toBe(1)
+  expect(world.closes).toEqual([])
+
+  // deleted again: nothing to lose
+  world.meanwhile = () => panel.input({ key: 'q', text: '', kind: 'change' })
+  await panel.press({ key: 'send' })
+  expect(world.closes).toEqual(['drilldown'])
+})
+
+test('text left in the field of a panel the user closed does not count: ✎ closes the next one', async ($, on) => {
+  const world = setup(on)
+  await $.session.start(start)
+  const ui = await $.ui.mount(outline)
+  await ui.press({ key: 'pou-vrisketai' })
+  const desktop = await $.ui.mount({ ...pane, surface: 'desktop' as const })
+  await desktop.input({ key: 'q', text: 'μισή ερώτ', kind: 'change' })
+  await desktop.press({ key: 'close' })
+  world.closes = []
+
+  await ui.press({ key: 'pou-vrisketai' })
+  await desktop.press({ key: 'send' })
+
+  expect(world.closes).toEqual(['drilldown'])
+})
+
+test('✎ leaves the panel open when no field took the text', async ($, on) => {
+  const world = setup(on)
+  world.noField = true
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+
+  await (await $.ui.mount(pane)).press({ key: 'send' })
+
+  expect(world.fills).toEqual([])
+  expect(world.closes).toEqual([])
 })
 
 test('✎ for a selection has the tag [selection "…"]', async ($, on) => {
@@ -294,6 +388,7 @@ test('the conclusion written, then "Close the point as is" and the text discarde
 
   const panel = await $.ui.mount(pane)
   await panel.press({ key: 'send' })
+  await ui.press({ key: 'pou-vrisketai' })
   await panel.press({ key: 'keep' })
 
   expect(flagOf(world)).toBe('ok')
@@ -357,6 +452,7 @@ test('the conclusion written, "Close the point as is", then the message arrives:
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
   await panel.press({ key: 'send' })
+  await ui.press({ key: 'pou-vrisketai' })
   await panel.press({ key: 'keep' })
 
   const text = world.fills[0]?.text ?? ''
@@ -385,7 +481,7 @@ const column = async (panel: Finds): Promise<string[]> => {
 
 const conflictOf = (world: World) => parseThread(world.disk.get(FILE) ?? '', THREAD.file).conflict
 
-test('an answer whose agreement line says no puts ⚠ on the outline, a line in the panel, and ✎ and = in the column', async ($, on) => {
+test('an answer whose agreement line says no puts ⚠ on the outline, a line in the panel, and ✎ and ✓ in the column', async ($, on) => {
   const world = setup(on)
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -400,7 +496,7 @@ test('an answer whose agreement line says no puts ⚠ on the outline, a line in 
   expect(conflictOf(world)).toBe('δύο κομμάτια')
   expect((await ui.find({ type: 'Button', key: 'pou-vrisketai' }))?.text).toContain('⚠')
   expect(await panel.find({ type: 'Text', text: '⚠ Τα δεδομένα διαφωνούν: δύο κομμάτια' })).toBeDefined()
-  expect(await column(panel)).toEqual(['✎', '='])
+  expect(await column(panel)).toEqual(['✎', '✓'])
 })
 
 test('"Close the point as is" clears the ⚠', async ($, on) => {
@@ -440,7 +536,7 @@ test('✎ with no earlier call to the model (after resume): the conclusion comes
 
 const full = { ...pane, props: { ...pane.props, placement: 'full' as const } }
 
-test('the column has only what the point needs: nothing after an explanation, ✎ and = after a question or with a ⚠', async ($, on) => {
+test('the column has only what the point needs: nothing after an explanation, ✎ and ✓ after a question or with a ⚠', async ($, on) => {
   setup(on, [{ ...THREAD, flag: 'none', turns: [THREAD.turns[0]!] }])
   const { reportOf } = agents(on)
   await $.session.start(start)
@@ -449,18 +545,18 @@ test('the column has only what the point needs: nothing after an explanation, �
   expect(await column(panel)).toEqual([])
 
   await panel.input({ key: 'q', text: 'σωστό;' })
-  expect(await column(panel)).toEqual(['✎', '='])
+  expect(await column(panel)).toEqual(['✎', '✓'])
 
   await $.agent.report(reportOf(0, 'Όχι ακριβώς.\nΣΥΜΦΩΝΙΑ: όχι — δύο κομμάτια'))
-  expect(await column(panel)).toEqual(['✎', '='])
+  expect(await column(panel)).toEqual(['✎', '✓'])
 })
 
-test('a ⚠ from the explanation, with no question: ✎ and =', async ($, on) => {
+test('a ⚠ from the explanation, with no question: ✎ and ✓', async ($, on) => {
   setup(on, [{ ...THREAD, flag: 'none', turns: [THREAD.turns[0]!], conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
 
-  expect(await column(await $.ui.mount(pane))).toEqual(['✎', '='])
+  expect(await column(await $.ui.mount(pane))).toEqual(['✎', '✓'])
 })
 
 test('questions and no ⚠: "Close the point as is" closes the point, writes nothing in the chat, and the next outline does not get the discussion', async ($, on) => {
@@ -482,7 +578,7 @@ test('questions and no ⚠: "Close the point as is" closes the point, writes not
   expect(await column(panel)).toEqual(['✓'])
 })
 
-test('"Close the point as is", at the side and in full window: a ✓ that says so takes the place of the icons', async ($, on) => {
+test('"Close the point as is", at the side and in full window: only the ✓ stays, and it says so', async ($, on) => {
   setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -496,7 +592,7 @@ test('"Close the point as is", at the side and in full window: a ✓ that says s
   expect(await column(await $.ui.mount(pane))).toEqual(['✓'])
 })
 
-test('a sent point: a ✓ that says it was sent; a question brings ✎ and = back', async ($, on) => {
+test('a sent point: a ✓ that says it was sent; a question brings ✎ back', async ($, on) => {
   const world = setup(on, [{ ...THREAD, flag: 'none' }])
   agents(on)
   world.messages.push(user(`[3.1 «πού βρίσκεται…»] μία φορά ανά σκηνή\nΛεπτομέρειες: ${SHOWN}`))
@@ -508,5 +604,5 @@ test('a sent point: a ✓ that says it was sent; a question brings ✎ and = bac
 
   await panel.input({ key: 'q', text: 'και τώρα;' })
 
-  expect(await column(panel)).toEqual(['✎', '='])
+  expect(await column(panel)).toEqual(['✎', '✓'])
 })

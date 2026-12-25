@@ -18,8 +18,8 @@ In a long session, every "is that right?" or "why?" goes into the main chat: the
 
   Files and line numbers go in a **Sources** section at the end, not in the text.
 - **⚠ The data disagree.** If what the agent found contradicts the point, the point gets ⚠ in the outline and the panel says why.
-- **✎ Write conclusion in main chat** writes what you concluded (with a ⚠, the fix) in the main chat's input field; you read it and press Enter.
-- **= Close the point as is** writes nothing in the chat: the point gets ✓, a ⚠ goes away, and the next outline keeps the point as it is.
+- **✎ Write conclusion in main chat** writes what you concluded (with a ⚠, the fix) in the main chat's input field and closes the panel; you read it and press Enter.
+- **✓ Close the point as is** writes nothing in the chat: the point gets ✓, a ⚠ goes away, and the next outline keeps the point as it is.
 
   Both show once you have asked or commented, or when the point has a ⚠.
 - **Marks next to each point:** ◆3 (three messages about it), ⚠ (the data disagree), ⚑ (a draft you have not sent), ✓ (closed: sent to the main chat or kept as it is; a new question removes it).

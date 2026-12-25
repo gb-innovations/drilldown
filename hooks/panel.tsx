@@ -400,6 +400,14 @@ const REDRAW_MS = 80
  * in a row fold into one paint, and a fixed timer is too early when the panel draws slowly (measured in a terminal,
  * 13/12/2026: from 60 ms of drawing on, the text was lost on the second Enter).
  */
+/** What is typed in the panel's field and not sent. Closing the panel loses it, so ✎ does not close it then. */
+let typed = ''
+
+/** The panel closed, and its field with it. */
+export function forgetTyped(): void {
+  typed = ''
+}
+
 /** Point → the field's value as the last render drew it. */
 const drawnUnsent = new Map<string, string>()
 /** Point → a text to write back once a render has drawn the empty field. */
@@ -745,7 +753,8 @@ const tagOf = (t: PointThread, tx: Texts): string => tx.tag({ label: t.label, pa
 
 /**
  * "Write conclusion in main chat": the AI writes in 1–2 sentences what the user concluded, and the mod
- * puts it in the main chat's input field, without sending it. The user presses Enter.
+ * puts it in the main chat's input field, without sending it. The panel closes: what is left, to read it and press
+ * Enter, is in the main chat.
  */
 export async function sendToMain($: EngineInterface, id: string): Promise<void> {
   if (!claim(id)) {
@@ -778,7 +787,12 @@ export async function sendToMain($: EngineInterface, id: string): Promise<void> 
     const said = r.isAnswered ? ` ${r.text.trim()}` : ''
     const tx = await textsOf($)
     // only fills the field: the point closes when the message reaches the chat (`closeSent` in register.tsx)
-    await $.prompt.fill({ mode: 'append', text: `${tagOf(t, tx)}${said}\n${tx.details}: ${shown}` })
+    const { isFilled } = await $.prompt.fill({ mode: 'append', text: `${tagOf(t, tx)}${said}\n${tx.details}: ${shown}` })
+    // not when the user went on in the panel while the AI wrote: to another point, or to a new question
+    const isLeft = typed === '' && ((await read($, unsentState))[id] ?? '') === ''
+    if (isFilled && isLeft && (await read($, openState)) === id) {
+      await closePanel($)
+    }
   } finally {
     release(id)
     await update($, busyState, b => (b === id ? null : b))
@@ -1021,6 +1035,7 @@ export async function takeReport($: EngineInterface, agentId: string, text: stri
  * on `ui.close`; that hook catches Claude Code's X (closing by the user).
  */
 async function closePanel($: EngineInterface): Promise<void> {
+  forgetTyped()
   await update($, openState, () => null)
   await $.ui.close({ id: PANE })
 }
@@ -1179,7 +1194,13 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       placeholder={tx.placeholder}
       value={unsent}
       submitLabel={tx.submit}
-      onSubmit={value => (isTerminal && value.endsWith('\\') ? newLine($, id, value) : ask($, id, value))}
+      onInput={value => {
+        typed = value
+      }}
+      onSubmit={value => {
+        typed = ''
+        return isTerminal && value.endsWith('\\') ? newLine($, id, value) : ask($, id, value)
+      }}
     />
   )
   // What can be done with the point, only when there is something to do: the user asked or commented, or there is a ⚠. With
@@ -1253,7 +1274,8 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
         {header(true)}
       </Box>
       {icon('size', 0, isFull ? '⇲' : '⇱', isFull ? tx.shrink : tx.expand, () => setFull($, !isFull))}
-      {isOpen ? [icon('send', 1, '✎', tx.send, () => sendToMain($, id)), icon('keep', 2, '=', tx.keep, () => keepPoint($, id))] : []}
+      {isOpen ? [icon('send', 1, '✎', tx.send, () => sendToMain($, id)), icon('keep', 2, '✓', tx.keep, () => keepPoint($, id))] : []}
+      {/* the same ✓, now grey and alone: what was pressed is what the point got, here and on the outline */}
       {done === null ? [] : [icon('done', 1, '✓', done)]}
     </Box>
   )
