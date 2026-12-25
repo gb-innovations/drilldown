@@ -951,11 +951,11 @@ test('messages in English: message title, ⚠, AGREEMENT line, names of the icon
   expect(await panel.find({ type: 'Text', text: '⚠ The data disagree: two parts' })).toBeDefined()
   await panel.press({ key: 'label-0' })
   expect(await panel.find({ type: 'Text', text: '✗ The data disagree: two parts' })).toBeDefined()
-  expect((await panel.find({ type: 'Button', key: 'send' }))?.props.label).toBe('Write conclusion in chat')
+  expect((await panel.find({ type: 'Button', key: 'send' }))?.props.label).toBe('Write conclusion in main chat')
   expect((await panel.find({ type: 'Button', key: 'keep' }))?.props.label).toBe('Close the point as is')
 })
 
-test('"Write conclusion in chat" in English: ["…"] and Details:', async ($, on) => {
+test('"Write conclusion in main chat" in English: ["…"] and Details:', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(asked) }, english)
   agents(on)
   await $.session.start(start)
@@ -1140,7 +1140,7 @@ test('terminal: the pointer on an icon opens its name to its left, in yellow', a
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(0, 20, 60))
 
-  for (const [key, text] of [['size', 'Μεγάλωσε'], ['send', 'Γράψε συμπέρασμα στο chat'], ['keep', 'Κλείσε το σημείο όπως είναι']] as const) {
+  for (const [key, text] of [['size', 'Μεγάλωσε'], ['send', 'Γράψε συμπέρασμα στο κύριο chat'], ['keep', 'Κλείσε το σημείο όπως είναι']] as const) {
     expect((await iconOf(panel, key)).name).toMatchObject({
       position: 'absolute',
       top: 0,
@@ -1186,7 +1186,7 @@ test('desktop app: the actions stay buttons with words, only when the point need
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(onDesktop)
-  expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Γράψε συμπέρασμα στο chat')
+  expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Γράψε συμπέρασμα στο κύριο chat')
   expect((await panel.find({ type: 'Button', key: 'send' }))?.props.variant).toBe('primary')
   expect((await panel.find({ type: 'Button', key: 'keep' }))?.text).toBe('Κλείσε το σημείο όπως είναι')
 

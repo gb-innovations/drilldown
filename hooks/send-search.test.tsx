@@ -413,7 +413,7 @@ test('"Close the point as is" clears the ⚠', async ($, on) => {
   expect(conflictOf(world)).toBeUndefined()
 })
 
-test('"Write conclusion in chat" with a ⚠ asks the AI for the fix', async ($, on) => {
+test('"Write conclusion in main chat" with a ⚠ asks the AI for the fix', async ($, on) => {
   const world = setup(on, [{ ...THREAD, conflict: 'x' }])
   await $.session.start(start)
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
@@ -504,7 +504,7 @@ test('a sent point: a ✓ that says it was sent; a question brings ✎ and = bac
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
   expect(await column(panel)).toEqual(['✓'])
-  expect(await panel.find({ type: 'Text', text: ' Στάλθηκε στο chat ' })).toBeDefined()
+  expect(await panel.find({ type: 'Text', text: ' Στάλθηκε στο κύριο chat ' })).toBeDefined()
 
   await panel.input({ key: 'q', text: 'και τώρα;' })
 

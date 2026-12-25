@@ -31,3 +31,8 @@ test('agreement: a plain phrase in both languages', () => {
   expect(TEXT.en.agreement(false, 'two parts')).toBe('✗ The data disagree: two parts')
   expect(TEXT.en.agreement(false)).toBe('✗ The data disagree with the point')
 })
+
+test('the names of the icons say "main chat": the panel is a chat too', () => {
+  expect([TEXT.el.send, TEXT.el.keep, TEXT.el.sent, TEXT.el.kept]).toEqual(['Γράψε συμπέρασμα στο κύριο chat', 'Κλείσε το σημείο όπως είναι', 'Στάλθηκε στο κύριο chat', 'Μένει όπως είναι'])
+  expect([TEXT.en.send, TEXT.en.keep, TEXT.en.sent, TEXT.en.kept]).toEqual(['Write conclusion in main chat', 'Close the point as is', 'Sent to main chat', 'Kept as is'])
+})

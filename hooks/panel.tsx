@@ -744,7 +744,7 @@ export async function keepPoint($: EngineInterface, id: string): Promise<void> {
 const tagOf = (t: PointThread, tx: Texts): string => tx.tag({ label: t.label, path: t.path, isSelection: t.id.startsWith('epilogi-') })
 
 /**
- * "Write conclusion in chat": the AI writes in 1–2 sentences what the user concluded, and the mod
+ * "Write conclusion in main chat": the AI writes in 1–2 sentences what the user concluded, and the mod
  * puts it in the main chat's input field, without sending it. The user presses Enter.
  */
 export async function sendToMain($: EngineInterface, id: string): Promise<void> {
