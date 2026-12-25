@@ -4,11 +4,11 @@
 
 In a long session, every "is that right?" or "why?" goes into the main chat: the overview scrolls away, and the main context fills with questions the work itself does not need. drilldown moves those questions to the side. Each point of the outline opens its own discussion in a panel beside the chat, and the panel answers from the data: it checks each claim against your project files and the conversation history.
 
-![drilldown in a terminal: /outline turns the answer into a clickable OUTLINE of the conversation; a click opens the DRILLDOWN side panel, which checks the point against the files and confirms it; a side question is answered in the panel, and, if you want, only the conclusion goes to the main chat](assets/demo.gif)
+![drilldown in a terminal: /drilldown:outline turns the answer into a clickable OUTLINE of the conversation; a click opens the DRILLDOWN side panel, which checks the point against the files and confirms it; a side question is answered in the panel, and, if you want, only the conclusion goes to the main chat](assets/demo.gif)
 
 ## What it does
 
-- **`/outline`** asks Claude for an outline of the conversation: numbered points, sub-points and open questions. In the fullscreen terminal layout, every point is clickable.
+- **`/drilldown:outline`** asks Claude for an outline of the conversation: numbered points, sub-points and open questions. In the terminal you can type `/outline` and press Enter: the command menu completes it. In the fullscreen terminal layout, every point is clickable.
 - **Click a point** and the **Details** panel opens beside the chat with an explanation of that point. Ask follow-up questions there: nothing you ask goes into the main chat.
 - **Answers come from the data.** A read-only agent checks every claim against your files and the conversation, and marks it:
   - ✓ confirmed in the data
@@ -24,7 +24,7 @@ In a long session, every "is that right?" or "why?" goes into the main chat: the
   Both show once you have asked or commented, or when the point has a ⚠.
 - **Marks next to each point:** ◆3 (three messages about it), ⚠ (the data disagree), ⚑ (a draft you have not sent), ✓ (closed: sent to the main chat or kept as it is; a new question removes it).
 - **`/drill`** opens the panel for the text you selected with the mouse, or for a point by number (`/drill 3.2`). This works outside the fullscreen layout too.
-- **Run `/outline` again later.** Points keep their discussions, and new, changed and fixed points are marked. Findings from the panel are used to correct the next outline.
+- **Run `/drilldown:outline` again later.** Points keep their discussions, and new, changed and fixed points are marked. Findings from the panel are used to correct the next outline.
 - **Everything is saved** as Markdown, one file per point, under `~/.claude/drilldown/<project>/<outline>/`.
 
 While a check runs, the panel shows how long it has been running, the tokens it has used and how many times it has used a tool, and a fact about ancient Rome, a new one every 30 seconds. There are 50 facts, each with its ancient source.
