@@ -1,6 +1,6 @@
 {
   "name": "drilldown",
-  "version": "0.9.8",
+  "version": "0.9.9",
   "description": "An outline of your conversation: click any point to ask about it in a side panel, answered from your files, without cluttering the main chat.",
   "author": {
     "name": "GB Innovations",
