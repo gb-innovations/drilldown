@@ -128,71 +128,21 @@ const PENDING = 'pending:'
 const ours = new Set<string>()
 /** The panel's agent type; `general-purpose` if ours was not registered. */
 let verifierType = 'general-purpose'
-/** Whether the macOS sandbox exists; then the panel's agents compute with our own tool, not with Bash. */
-let sandboxed = false
-/** The folder where writes are allowed inside the sandbox (temporary files of the shell and of the commands). */
-let scratch = ''
-
-const SANDBOX = '/usr/bin/sandbox-exec'
-/** The panel's compute tool, as the engine names it (`mcp__<plugin>__<name>`). */
-export const COMPUTE = 'mcp__drilldown__compute'
-/**
- * The sandbox: no file writes outside `scratch`, no network, no signals to other processes,
- * no Apple events, no changes to system settings, and not the tools that change things through others.
- */
-const profileFor = (dir: string): string =>
-  [
-    '(version 1)(allow default)',
-    `(deny file-write*)(allow file-write* (literal "/dev/null") (literal "/dev/stdout") (literal "/dev/stderr") (literal "/dev/tty") (literal "/dev/dtracehelper") (subpath "${dir}"))`,
-    '(deny network*)',
-    '(deny signal)(allow signal (target same-sandbox))',
-    '(deny appleevent-send)',
-    '(deny mach-lookup (global-name "com.apple.cfprefsd.daemon") (global-name "com.apple.cfprefsd.agent"))',
-    '(deny process-exec (literal "/usr/bin/osascript") (literal "/usr/bin/defaults") (literal "/bin/launchctl") (literal "/usr/bin/open") (literal "/usr/bin/security") (literal "/usr/bin/shortcuts") (literal "/usr/bin/sudo"))',
-  ].join('')
-/** The tools always allowed for the panel's agents (and the report hand-off). */
-// WebSearch/WebFetch go through the user's rules and auto mode (`pass()`), as in the main chat
-const ALLOWED = new Set(['Read', 'Grep', 'Glob', 'ToolSearch', 'SubagentHandback', 'WebSearch', 'WebFetch'])
+/** What the panel's agents may ask for, and the report hand-off; the user's rules and permission mode decide, as in the main chat. */
+const ALLOWED = new Set(['Read', 'Grep', 'Glob', 'Bash', 'ToolSearch', 'SubagentHandback', 'WebSearch', 'WebFetch'])
 export const GUARD_REASON =
-  'The panel only reads. Allowed: Read, Grep, Glob, searching and reading pages (WebSearch, WebFetch) under your rules, and computations (python3, jq, grep, wc) with the compute tool, without writing files.'
-const COMPUTE_ONLY = 'The compute tool is only for the "Details" panel of drilldown.'
-const COMPUTE_TEXT =
-  'Runs one shell command (zsh) for reading and computations only: python3 (and `python3 - <<EOF`), jq, grep, wc, awk, sort, git log. It does not write files (only in $TMPDIR) and has no network. Returns the output and the exit code.'
-const OUTPUT_LIMIT = 30000
+  'The panel only reads. Allowed, under your rules: Read, Grep, Glob, Bash, and searching and reading pages (WebSearch, WebFetch).'
 
 export const panelAgentType = (): string => verifierType
 
-/**
- * Registers the compute tool (when the sandbox exists) and the panel's agent type; none of this
- * stops startup. Without the sandbox, the agent has Bash, which the guard allows only for reading.
- */
+/** Registers the panel's agent type, with the permission mode and rules of the main chat; a failure does not stop startup. */
 export async function setupPanelAgent($: EngineInterface): Promise<void> {
-  let compute: string | null = null
-  try {
-    const home = await $.env.get('HOME')
-    const dir = home === undefined ? '' : `${home}/.claude/drilldown/.tmp`
-    sandboxed = dir.startsWith('/') && !/["\\]/.test(dir) && (await $.fs.exists(SANDBOX))
-    scratch = sandboxed ? dir : ''
-    if (sandboxed) {
-      compute = (
-        await $.tool.register({
-          name: 'compute',
-          description: COMPUTE_TEXT,
-          inputSchema: { type: 'object', properties: { command: { type: 'string', description: 'The command' } }, required: ['command'] },
-          isDeferred: false,
-        })
-      ).tool
-    }
-  } catch {
-    sandboxed = false
-    compute = null
-  }
   try {
     const r = await $.agent.register({
       name: 'verifier',
       description: 'drilldown: explanation and check of one point against the data (panel only)',
       prompt: VERIFIER_PROMPT,
-      tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch', compute ?? 'Bash'],
+      tools: ['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch', 'Bash'],
       background: true,
       model: 'inherit',
     })
@@ -200,33 +150,6 @@ export async function setupPanelAgent($: EngineInterface): Promise<void> {
   } catch {
     verifierType = 'general-purpose'
   }
-}
-
-/** Runs the compute tool's command inside the sandbox, for the panel's agents only. */
-export async function runCompute($: EngineInterface, e: { agentId?: string; command?: unknown }): Promise<{ result: string } | { deny: string }> {
-  if (!sandboxed) {
-    return { deny: 'There is no sandbox (sandbox-exec) on this computer.' }
-  }
-  if (e.agentId === undefined || !(await isOurs($, e.agentId))) {
-    return { deny: COMPUTE_ONLY }
-  }
-  if (typeof e.command !== 'string' || e.command.trim() === '') {
-    return { deny: 'The command is missing.' }
-  }
-  await $.process.run(['/bin/mkdir', '-p', scratch])
-  let r: Awaited<ReturnType<EngineInterface['process']['run']>>
-  try {
-    r = await $.process.run([SANDBOX, '-p', profileFor(scratch), '/bin/zsh', '-f', '-c', e.command], {
-      cwd: await $.session.root(),
-      env: { TMPDIR: `${scratch}/`, TMPPREFIX: `${scratch}/zsh` },
-      timeoutMs: 120_000,
-    })
-  } catch (err) {
-    return { deny: `The command did not finish: ${err instanceof Error ? err.message : String(err)}` }
-  }
-  const text = [`exit code: ${r.exitCode}`, r.stdout, r.stderr === '' ? '' : `[stderr]\n${r.stderr}`].filter(x => x !== '').join('\n')
-
-  return { result: text.length > OUTPUT_LIMIT ? `${text.slice(0, OUTPUT_LIMIT)}\n[cut at ${OUTPUT_LIMIT} characters]` : text }
 }
 
 export const isRemembered = (agentId: string): boolean => ours.has(agentId)
@@ -242,25 +165,15 @@ export async function isOurs($: EngineInterface, agentId: string): Promise<boole
 }
 
 /**
- * The guard. For the panel's agents: reading and the report hand-off as the session judges them; the compute
- * tool is allowed, unless the user's rules deny it; Bash only when Claude Code marks it as
- * reading; nothing else. No one else calls the compute tool.
+ * The guard. For the panel's agents: reading, Bash, the web and the report hand-off, each as the session judges it
+ * (rules, permission mode, questions to the user); nothing else.
  */
 export async function guardTool<R extends { decision: string; reason?: string }>(
   $: EngineInterface,
-  e: { tool: string; agentId?: string; isReadOnly?: true },
+  e: { tool: string; agentId?: string },
   pass: () => Promise<R>,
-): Promise<R | { decision: 'allow' | 'deny'; reason?: string }> {
-  const mine = e.agentId !== undefined && (await isOurs($, e.agentId))
-  if (e.tool === COMPUTE) {
-    if (!mine) {
-      return { decision: 'deny', reason: COMPUTE_ONLY }
-    }
-    const verdict = await pass()
-
-    return verdict.decision === 'deny' ? verdict : { decision: 'allow' }
-  }
-  if (!mine || ALLOWED.has(e.tool) || (e.tool === 'Bash' && e.isReadOnly === true)) {
+): Promise<R | { decision: 'deny'; reason: string }> {
+  if (ALLOWED.has(e.tool) || e.agentId === undefined || !(await isOurs($, e.agentId))) {
     return pass()
   }
 
