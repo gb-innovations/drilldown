@@ -1,5 +1,5 @@
-// The height of the bottom part of the panel (divider line, field, buttons). It must be exact: the bottom part
-// is drawn floating in the last visible lines, and if it is shorter, its lines get squeezed.
+// The height of the bottom part of the panel (divider line, field, buttons), for the empty lines under the text: the
+// bottom part floats on the last visible lines, and without them it would hide the end of the text.
 
 /**
  * How many lines the buttons take: the terminal writes them as "[ label ]" with 2 spaces between them and wraps them
@@ -22,14 +22,8 @@ export const buttonRows = (labels: readonly string[], width: number): number => 
   return rows
 }
 
-/**
- * Lines of the field where the bottom part floats: a longer text scrolls inside them, so its last line, where you
- * type, always shows (design 2026-12-13-drilldown-field-three-rows-design.md).
- */
-export const FIELD_ROWS = 3
-
-/** Divider line, the field's lines (1 unless given), and the lines of the buttons. */
-export const footerRows = (labels: readonly string[], width: number, field = 1): number => 1 + field + buttonRows(labels, width)
+/** Divider line, one line of field, and the lines of the buttons. */
+export const footerRows = (labels: readonly string[], width: number): number => 2 + buttonRows(labels, width)
 
 /** How many lines a text takes at width `width`, wrapping at words; a word longer than the line is cut. */
 export const textRows = (text: string, width: number): number => {

@@ -9,7 +9,7 @@ import { latin, pointFile } from './names'
 import { plainCell, reflow, splitMarkdown, tableWidth } from './fit'
 import { agreementOf } from './agreement'
 import { FACTS, FACTS_EN } from './facts'
-import { FIELD_ROWS, footerRows, textRows } from './footer'
+import { footerRows, textRows } from './footer'
 import { TEXT, type Lang, type Texts, type Ui } from './i18n'
 import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
 import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL, markPieces, marksFor, markText } from './marks'
@@ -439,6 +439,15 @@ async function keepUnsent($: EngineInterface, id: string, text: string): Promise
   } catch {
     // the text is lost, as before this was kept
   }
+}
+
+/**
+ * `\` + Enter in the terminal types a new line, as in the chat's input field. Claude Code does this only in a field of
+ * fixed height, where it also writes a long hint next to it; our field grows from one line, and its Enter always sends.
+ */
+async function newLine($: EngineInterface, id: string, text: string): Promise<void> {
+  dropWriteBack(id)
+  await keepUnsent($, id, `${text.slice(0, -1)}\n`)
 }
 
 /** Called by `renderPanel` with the value it draws: records it and, over an empty field, starts a waiting write-back. */
@@ -1163,11 +1172,17 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // move the window (it does so without repainting, and the bottom part would be lost).
   const at = Math.max(0, e.props.scroll.offset)
   const { bodyRows } = e.props.scroll
-  // where the bottom part floats it has a fixed height: a field of one line would wrap past it and hide its end, so
-  // there the field is 3 lines tall and a longer text scrolls inside it
-  const rows = docked ? footerRows(labels, width, FIELD_ROWS) : footerRows(labels, width)
-  const field = docked ? { rows: FIELD_ROWS } : {}
-  const input = <Input key="q" placeholder={tx.placeholder} value={unsent} submitLabel={tx.submit} onSubmit={value => ask($, id, value)} {...field} />
+  const rows = footerRows(labels, width)
+  // no `rows`: the field grows with the text, and Claude Code writes only "⏎ ask" next to it, not "\⏎ new line" too
+  const input = (
+    <Input
+      key="q"
+      placeholder={tx.placeholder}
+      value={unsent}
+      submitLabel={tx.submit}
+      onSubmit={value => (isTerminal && value.endsWith('\\') ? newLine($, id, value) : ask($, id, value))}
+    />
+  )
   // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
@@ -1379,17 +1394,21 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       {docked
         ? [
             <Box key="room" height={rows} />,
-            // Floating on the last visible lines: on every scroll the panel repaints with the new position.
-            // The spaces behind it hide the text that scrolls beneath it.
-            <Box key="footer" position="absolute" top={at + bodyRows - rows} left={0} width={width} height={rows} flexDirection="column" {...ground}>
-              <Box key="blank" position="absolute" top={0} left={0} flexDirection="column">
-                {Array.from({ length: rows }, () => (
-                  <Text>{' '.repeat(width)}</Text>
-                ))}
+            // Floating on the last visible lines: on every scroll the panel repaints with the new position. It hangs from
+            // the bottom edge, so it grows upwards with the field. What it hangs from has no height: a box over the whole
+            // window would take the clicks on the text (tested in a terminal, 25/12/2026).
+            // The spaces behind it, cut at its height, hide the text that scrolls beneath it.
+            <Box key="dock" position="absolute" top={at + bodyRows} left={0} width={width} height={0}>
+              <Box key="footer" position="absolute" bottom={0} left={0} width={width} flexDirection="column" overflow="hidden" {...ground}>
+                <Box key="blank" position="absolute" top={0} left={0} flexDirection="column">
+                  {Array.from({ length: bodyRows }, () => (
+                    <Text>{' '.repeat(width)}</Text>
+                  ))}
+                </Box>
+                <Text dimColor>{'─'.repeat(width)}</Text>
+                {input}
+                {buttons}
               </Box>
-              <Text dimColor>{'─'.repeat(width)}</Text>
-              {input}
-              {buttons}
             </Box>,
           ]
         : [<Text> </Text>, input, buttons, <Box key="room" height={0} />]}

@@ -248,6 +248,22 @@ test('two checks already run: the question stays in the field', async ($, on) =>
   expect(world.disk.get(FILE) ?? '').not.toContain('γιατί;')
 })
 
+test('terminal: \\ + Enter types a new line and asks nothing; the next Enter sends all the lines', async ($, on) => {
+  setup(on, { [FILE]: formatThread(EXPLAINED) })
+  const team = agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  const panel = await $.ui.mount(pane)
+
+  await panel.input({ key: 'q', text: 'πρώτη\\' })
+  expect((await panel.find({ type: 'Input', key: 'q' }))?.props.value).toBe('πρώτη\n')
+  expect(team.spawns.length).toBe(0)
+
+  await panel.input({ key: 'q', text: 'πρώτη\nδεύτερη' })
+  expect(team.spawns.length).toBe(1)
+  expect((await panel.find({ type: 'Input', key: 'q' }))?.props.value).toBe('')
+})
+
 test('two Enters at once: the refused one stays in the field', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
@@ -542,13 +558,18 @@ test('at the side: field and buttons on the last visible lines, a blank of equal
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(7, 20, 60))
 
-  // divider 1 + field 3 + buttons 2 (2 buttons at 60 columns)
+  // it hangs from the last visible line and grows upwards; what it hangs from has no height, so it takes no clicks
+  const dock = await panel.find({ type: 'Box', key: 'dock' })
+  expect(dock?.props.position).toBe('absolute')
+  expect(dock?.props.top).toBe(27)
+  expect(dock?.props.height).toBe(0)
   const footer = await panel.find({ type: 'Box', key: 'footer' })
   expect(footer?.props.position).toBe('absolute')
-  expect(footer?.props.top).toBe(21)
-  expect(footer?.props.height).toBe(6)
-  expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(6)
-  expect((await panel.find({ type: 'Box', key: 'blank' }))?.children.length).toBe(6)
+  expect(footer?.props.bottom).toBe(0)
+  expect(footer?.props.height).toBeUndefined()
+  // divider 1 + field 1 + buttons 2 (2 buttons at 60 columns)
+  expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(4)
+  expect((await panel.find({ type: 'Box', key: 'blank' }))?.children.length).toBe(20)
   // the tests' `in` searches only inside a Client; here the field and the buttons are in the children of the bottom part
   const inside = JSON.stringify(footer?.children)
   expect(inside).toContain('"key":"q"')
@@ -558,7 +579,7 @@ test('at the side: field and buttons on the last visible lines, a blank of equal
   expect(buttons?.props.gap).toBeUndefined()
 })
 
-test('at the side and in full window: the field is 3 lines tall, so a long text scrolls inside it and its last line shows', async ($, on) => {
+test('at the side and in full window: the field has no fixed height, so it grows with the text and Claude Code writes only "⏎ ask" next to it', async ($, on) => {
   setup(on, { [FILE]: formatThread(EXPLAINED) })
   agents(on)
   await $.session.start(start)
@@ -566,7 +587,7 @@ test('at the side and in full window: the field is 3 lines tall, so a long text 
 
   for (const placement of ['dock', 'full'] as const) {
     const panel = await $.ui.mount(paneAt(7, 20, 60, placement))
-    expect((await panel.find({ type: 'Input', key: 'q' }))?.props.rows).toBe(3)
+    expect((await panel.find({ type: 'Input', key: 'q' }))?.props.rows).toBeUndefined()
     await panel.unmount()
   }
 })
@@ -615,7 +636,7 @@ test('text shorter than the window position: the panel reaches the bottom, the b
   const panel = await $.ui.mount(paneAt(40, 20, 60))
 
   expect((await panel.find({ type: 'Box', key: 'body' }))?.props.minHeight).toBe(60)
-  expect((await panel.find({ type: 'Box', key: 'footer' }))?.props.top).toBe(54)
+  expect((await panel.find({ type: 'Box', key: 'dock' }))?.props.top).toBe(60)
 })
 
 const LONG = 'Σύνοψη: μετρά μία φορά. Και άλλα.\n\n## Πώς\nσε κάθε frame\n\n## Αριθμοί\n21,5′\nΣΥΜΦΩΝΙΑ: ναι'
@@ -1039,9 +1060,8 @@ test('in the full window the bottom part stays at the bottom', async ($, on) => 
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(7, 20, 60, 'full'))
 
-  const footer = await panel.find({ type: 'Box', key: 'footer' })
-  expect(footer?.props.position).toBe('absolute')
-  expect(footer?.props.top).toBe(21)
+  expect((await panel.find({ type: 'Box', key: 'dock' }))?.props.top).toBe(27)
+  expect((await panel.find({ type: 'Box', key: 'footer' }))?.props.bottom).toBe(0)
 })
 
 test('store that cannot be read: the panel opens at the side', async ($, on) => {
@@ -1099,8 +1119,8 @@ test('terminal: at the bottom only the two actions on the point; the ✕ closes'
   expect(buttons).toContain('"key":"ok"')
   expect(buttons).not.toContain('"key":"size"')
   expect(await panel.find({ type: 'Button', key: 'close' })).toBeUndefined()
-  // divider 1 + field 3 + one line of buttons
-  expect((await panel.find({ type: 'Box', key: 'footer' }))?.props.height).toBe(5)
+  // divider 1 + field 1 + one line of buttons
+  expect((await panel.find({ type: 'Box', key: 'room' }))?.props.height).toBe(3)
   expect((await panel.find({ type: 'Input', key: 'q' }))?.props.submitLabel).toBe('ρώτα')
 })
 
