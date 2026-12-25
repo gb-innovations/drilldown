@@ -55,9 +55,9 @@ export type Texts = {
   submit: string
   /** The AI writes what the user concluded (with a ⚠: the fix) in the main chat's field. */
   send: string
-  /** Closes a point with a ⚠: the user decided that it stays as it is. */
+  /** Closes the point without writing in the chat: the user decided that it stays as it is, also against a ⚠. */
   keep: string
-  /** A closed point, by how it closed: its message reached the main chat, or "Keep it as is". */
+  /** A closed point, by how it closed: its message reached the main chat, or "Close the point as is". */
   sent: string
   kept: string
   placeholder: string
@@ -126,7 +126,7 @@ export const TEXT: Record<Ui, Texts> = {
     shrink: 'Μίκρυνε',
     submit: 'ρώτα',
     send: 'Γράψε συμπέρασμα στο chat',
-    keep: "Άσ' το όπως είναι",
+    keep: 'Κλείσε το σημείο όπως είναι',
     sent: 'Στάλθηκε στο chat',
     kept: 'Μένει όπως είναι',
     placeholder: 'γράψε σχόλιο ή ερώτηση…',
@@ -184,7 +184,7 @@ export const TEXT: Record<Ui, Texts> = {
     shrink: 'Shrink',
     submit: 'ask',
     send: 'Write conclusion in chat',
-    keep: 'Keep it as is',
+    keep: 'Close the point as is',
     sent: 'Sent to chat',
     kept: 'Kept as is',
     placeholder: 'write a comment or question…',

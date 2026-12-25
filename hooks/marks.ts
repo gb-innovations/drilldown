@@ -7,8 +7,8 @@ const DRAFT_LENGTH = 40
 
 /**
  * `⚑` only when the user wrote something and did not close it; it shows their last phrase.
- * `✓` when the point is closed: sent to the main chat or "Keep it as is", and no question since (a question makes the
- * flag `draft`). A `⚠` with flag `ok` comes from an answer that arrived after "Keep it as is" (which clears the `⚠`): not closed.
+ * `✓` when the point is closed: sent to the main chat or "Close the point as is", and no question since (a question makes the
+ * flag `draft`). A `⚠` with flag `ok` comes from an answer that arrived after "Close the point as is" (which clears the `⚠`): not closed.
  */
 export const marksFor = (t: PointThread | undefined, isSent: boolean): Marks => {
   if (t === undefined) {

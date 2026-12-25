@@ -257,9 +257,9 @@ test('/outline gives the AI the findings, and says they are not instructions for
   expect(text).toContain('«(from the web)»')
 })
 
-test('/outline after "Keep it as is": the finding is not given, and the AI is told to keep the point', async ($, on) => {
+test('/outline after "Close the point as is": the finding is not given, and the AI is told to keep the point', async ($, on) => {
   const report = { who: 'ai' as const, kind: 'explain' as const, checked: true as const, text: 'REPORT\nAGREEMENT: no — x' }
-  // as "Keep it as is" leaves it: closed, without a ⚠, everything until then counted as seen
+  // as "Close the point as is" leaves it: closed, without a ⚠, everything until then counted as seen
   const t = thread('metra', '3', { seen: 1, flag: 'ok', turns: [report] })
   setup(on, [user('α'), assistant(stored(FOLDER, 1))], fileOf(t))
 

@@ -952,7 +952,7 @@ test('messages in English: message title, ⚠, AGREEMENT line, names of the icon
   await panel.press({ key: 'label-0' })
   expect(await panel.find({ type: 'Text', text: '✗ The data disagree: two parts' })).toBeDefined()
   expect((await panel.find({ type: 'Button', key: 'send' }))?.props.label).toBe('Write conclusion in chat')
-  expect((await panel.find({ type: 'Button', key: 'keep' }))?.props.label).toBe('Keep it as is')
+  expect((await panel.find({ type: 'Button', key: 'keep' }))?.props.label).toBe('Close the point as is')
 })
 
 test('"Write conclusion in chat" in English: ["…"] and Details:', async ($, on) => {
@@ -1012,7 +1012,7 @@ test('Expand: the full window, and the next point also opens large', async ($, o
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
   expect(world.placements.at(-1)).toBeUndefined()
-  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe(' ↙↗')
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe(' ⇱ ')
 
   await panel.press({ key: 'size' })
   expect(world.placements.at(-1)).toBe('full')
@@ -1039,7 +1039,7 @@ test('Shrink: back to the side, and the next point at the side', async ($, on) =
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(0, 20, 60, 'full'))
-  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe(' ↗↙')
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe(' ⇲ ')
 
   await panel.press({ key: 'size' })
   expect(world.placements.at(-1)).toBeUndefined()
@@ -1112,7 +1112,7 @@ const iconOf = async (panel: { find: (q: never) => Promise<{ props: Record<strin
 }
 const DISAGREED: PointThread = { ...asked, conflict: 'δύο μέρη' }
 
-test('terminal: the actions are icons in the column under the size mark, one empty line below it, and stay while the text scrolls', async ($, on) => {
+test('terminal: the actions are icons in the column right under the size mark, and stay while the text scrolls', async ($, on) => {
   setup(on, { [FILE]: formatThread(DISAGREED) })
   agents(on)
   await $.session.start(start)
@@ -1125,8 +1125,8 @@ test('terminal: the actions are icons in the column under the size mark, one emp
     expect(top).toContain('"key":"send"')
     expect(top).toContain('"key":"keep"')
     expect((await iconOf(panel, 'size')).box).toMatchObject({ position: 'absolute', top: 0, left: 57, width: 3 })
-    expect((await iconOf(panel, 'send')).box).toMatchObject({ position: 'absolute', top: 2, left: 57, width: 3 })
-    expect((await iconOf(panel, 'keep')).box).toMatchObject({ position: 'absolute', top: 3, left: 57, width: 3 })
+    expect((await iconOf(panel, 'send')).box).toMatchObject({ position: 'absolute', top: 1, left: 57, width: 3 })
+    expect((await iconOf(panel, 'keep')).box).toMatchObject({ position: 'absolute', top: 2, left: 57, width: 3 })
     expect(await panel.find({ type: 'Box', key: 'buttons' })).toBeUndefined()
     expect(await panel.find({ type: 'Button', key: 'close' })).toBeUndefined()
     await panel.unmount()
@@ -1140,7 +1140,7 @@ test('terminal: the pointer on an icon opens its name to its left, in yellow', a
   await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(0, 20, 60))
 
-  for (const [key, text] of [['size', 'Μεγάλωσε'], ['send', 'Γράψε συμπέρασμα στο chat'], ['keep', "Άσ' το όπως είναι"]] as const) {
+  for (const [key, text] of [['size', 'Μεγάλωσε'], ['send', 'Γράψε συμπέρασμα στο chat'], ['keep', 'Κλείσε το σημείο όπως είναι']] as const) {
     expect((await iconOf(panel, key)).name).toMatchObject({
       position: 'absolute',
       top: 0,
@@ -1188,7 +1188,7 @@ test('desktop app: the actions stay buttons with words, only when the point need
   const panel = await $.ui.mount(onDesktop)
   expect((await panel.find({ type: 'Button', key: 'send' }))?.text).toBe('Γράψε συμπέρασμα στο chat')
   expect((await panel.find({ type: 'Button', key: 'send' }))?.props.variant).toBe('primary')
-  expect((await panel.find({ type: 'Button', key: 'keep' }))?.text).toBe("Άσ' το όπως είναι")
+  expect((await panel.find({ type: 'Button', key: 'keep' }))?.text).toBe('Κλείσε το σημείο όπως είναι')
 
   await panel.press({ key: 'keep' })
 

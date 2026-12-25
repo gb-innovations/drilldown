@@ -215,7 +215,7 @@ test('outline instructions: the points the user decided to keep are named; witho
   const point = (id: string, more: Partial<PointThread>): PointThread => ({ ...T, id, ...more })
   const kept = keptPoints(prev, {
     a: point('a', { flag: 'ok' }),
-    // a ⚠ that came after "Keep it as is"
+    // a ⚠ that came after "Close the point as is"
     b: point('b', { flag: 'ok', conflict: 'x' }),
     c: point('c', { flag: 'draft' }),
     gone: point('gone', { flag: 'ok' }),

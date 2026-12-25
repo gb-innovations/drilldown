@@ -84,7 +84,7 @@ test('a point with a file opens without a call to the AI', async ($, on) => {
   expect(counts.forks.length).toBe(0)
 })
 
-test('"Keep it as is" removes the ⚑ and the ⚠, keeps the conversation, and counts it as seen: the next outline does not get it', async ($, on) => {
+test('"Close the point as is" removes the ⚑ and the ⚠, keeps the conversation, and counts it as seen: the next outline does not get it', async ($, on) => {
   mock.clock(on, { now: NOW })
   const draft: PointThread = { ...THREAD, flag: 'draft', conflict: 'x', turns: [...THREAD.turns, { who: 'user', text: 'γιατί;' }, { who: 'ai', kind: 'answer', text: 'γιατί έτσι' }] }
   const counts = setup(on, { [FILE]: formatThread(draft) })
@@ -133,7 +133,7 @@ test('a question after a failed explanation is not lost', async ($, on) => {
   expect(t.turns[0]?.text).toBe('τι μετρά;')
 })
 
-test('"Keep it as is" while waiting for an answer is not lost, and the answer counts as new for the outline', async ($, on) => {
+test('"Close the point as is" while waiting for an answer is not lost, and the answer counts as new for the outline', async ($, on) => {
   mock.clock(on, { now: NOW })
   const counts = setup(on, { [FILE]: formatThread({ ...THREAD, conflict: 'x' }) })
   const { reportOf } = agents(on)

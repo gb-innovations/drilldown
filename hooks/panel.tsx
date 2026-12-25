@@ -29,13 +29,10 @@ const FULL_BACKGROUND = 'userMessageBackground'
 /** In full window the text reaches up to here: longer lines are hard to read. */
 const FULL_COLUMNS = 110
 /**
- * An icon of the column under the ✕, with the empty columns next to it, which take the click too. The size mark has two
- * arrows, away from each other or towards each other: Unicode has no single character with arrows pointing inwards (⤡ is
- * ⤢ on the other diagonal).
+ * An icon of the column under the ✕, with the empty columns next to it, which take the click too. Every icon is one
+ * character, in the column of the ✕: the two arrows of ↙↗ stuck out to the right. One under the other with no empty line.
  */
 const MARK_COLUMNS = 3
-/** The first action on the point: an empty line under the size mark, so that a click meant for one does not hit the other. */
-const ACTIONS_ROW = 2
 
 /** The "Expand / Shrink" choice, kept for good (also in new conversations). */
 const FULL_KEY = 'paneFull'
@@ -103,7 +100,7 @@ type Job = { id: string; kind: WorkKind; fact?: number; wait?: number; started?:
 const workState = atom({ plugin: 'drilldown', key: 'work' } as const, {} as Record<string, Job>)
 /** Point → the question the panel did not take: drawn again in its field, so the user does not type it again. */
 const unsentState = atom({ plugin: 'drilldown', key: 'unsent' } as const, {} as Record<string, string>)
-/** The points sent to the main chat (kept by register.tsx): with "Keep it as is", one of the two ways a point is closed. */
+/** The points sent to the main chat (kept by register.tsx): with "Close the point as is", one of the two ways a point is closed. */
 const sentState = atom({ plugin: 'drilldown', key: 'sent' } as const, [] as string[])
 
 /** Panel work in the background: an explanation or an answer from the data. */
@@ -724,7 +721,7 @@ export const pointTextOf = (outline: Outline | null, t: PointThread): string =>
   outline?.points.find(p => p.id === t.id)?.text ?? t.turns.find(x => x.kind === 'explain')?.text ?? t.label
 
 /**
- * "Keep it as is": the `⚑` and the `⚠` go away, the conversation stays. What was said until now counts as seen, so the
+ * "Close the point as is": the `⚑` and the `⚠` go away, the conversation stays. What was said until now counts as seen, so the
  * next outline does not get the finding the user decided against.
  */
 export async function keepPoint($: EngineInterface, id: string): Promise<void> {
@@ -1185,25 +1182,20 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       onSubmit={value => (isTerminal && value.endsWith('\\') ? newLine($, id, value) : ask($, id, value))}
     />
   )
-  // What can be done with the point, only when there is something to do. With nothing asked and no ⚠ the AI would make up a
-  // conclusion in the user's name; "Keep it as is" is the answer to a ⚠.
+  // What can be done with the point, only when there is something to do: the user asked or commented, or there is a ⚠. With
+  // neither, the AI would make up a conclusion in the user's name, and there is nothing to close.
   const isDone = t !== undefined && marksFor(t, sent.includes(id)).isDone
-  const canKeep = !isDone && t?.conflict !== undefined
-  const canSend = canKeep || (!isDone && t !== undefined && t.turns.some(turn => turn.who === 'user'))
+  const isOpen = !isDone && t !== undefined && (t.conflict !== undefined || t.turns.some(turn => turn.who === 'user'))
   const done = isDone ? (t?.flag === 'ok' ? tx.kept : tx.sent) : null
   // outside the terminal: buttons with words at the end of the text
   // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
   const buttons = (
     <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
-      {canSend
+      {isOpen
         ? [
             <Button key="send" variant="primary" onPress={() => sendToMain($, id)}>
               {tx.send}
             </Button>,
-          ]
-        : []}
-      {canKeep
-        ? [
             <Button key="keep" onPress={() => keepPoint($, id)}>
               {tx.keep}
             </Button>,
@@ -1228,11 +1220,11 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
     <Box key={`mark-${key}`} position="absolute" top={row} left={Math.max(0, width - MARK_COLUMNS)} width={MARK_COLUMNS} height={1}>
       {onPress === undefined ? (
         <Text key={key} dimColor hover={{ dimColor: false, backgroundColor: BADGE_BACKGROUND, color: BADGE_TEXT }}>
-          {glyph}
+          {` ${glyph} `}
         </Text>
       ) : (
         <Button key={key} plain label={name} onPress={onPress}>
-          <Text hover={{ backgroundColor: BADGE_TEXT, color: BADGE_BACKGROUND }}>{glyph}</Text>
+          <Text hover={{ backgroundColor: BADGE_TEXT, color: BADGE_BACKGROUND }}>{` ${glyph} `}</Text>
         </Button>
       )}
       {/* no key of its own: a hidden Box with a key would wait for the pointer on itself */}
@@ -1260,10 +1252,9 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       <Box key="heading" position="absolute" top={0} left={0} width={Math.max(1, width - MARK_COLUMNS - 1)} height={1}>
         {header(true)}
       </Box>
-      {icon('size', 0, isFull ? ' ↗↙' : ' ↙↗', isFull ? tx.shrink : tx.expand, () => setFull($, !isFull))}
-      {canSend ? [icon('send', ACTIONS_ROW, ' ✎ ', tx.send, () => sendToMain($, id))] : []}
-      {canKeep ? [icon('keep', ACTIONS_ROW + 1, ' = ', tx.keep, () => keepPoint($, id))] : []}
-      {done === null ? [] : [icon('done', ACTIONS_ROW, ' ✓ ', done)]}
+      {icon('size', 0, isFull ? '⇲' : '⇱', isFull ? tx.shrink : tx.expand, () => setFull($, !isFull))}
+      {isOpen ? [icon('send', 1, '✎', tx.send, () => sendToMain($, id)), icon('keep', 2, '=', tx.keep, () => keepPoint($, id))] : []}
+      {done === null ? [] : [icon('done', 1, '✓', done)]}
     </Box>
   )
 

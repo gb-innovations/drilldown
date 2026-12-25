@@ -18,8 +18,10 @@ In a long session, every "is that right?" or "why?" goes into the main chat: the
 
   Files and line numbers go in a **Sources** section at the end, not in the text.
 - **⚠ The data disagree.** If what the agent found contradicts the point, the point gets ⚠ in the outline and the panel says why.
-- **✎ Write conclusion in chat** writes what you concluded (with a ⚠, the fix) in the main chat's input field; you read it and press Enter. It shows once you have asked or commented, or when the point has a ⚠.
-- **= Keep it as is** shows only with a ⚠: the ⚠ goes away and the next outline keeps the point as it is.
+- **✎ Write conclusion in chat** writes what you concluded (with a ⚠, the fix) in the main chat's input field; you read it and press Enter.
+- **= Close the point as is** writes nothing in the chat: the point gets ✓, a ⚠ goes away, and the next outline keeps the point as it is.
+
+  Both show once you have asked or commented, or when the point has a ⚠.
 - **Marks next to each point:** ◆3 (three messages about it), ⚠ (the data disagree), ⚑ (a draft you have not sent), ✓ (closed: sent to the main chat or kept as it is; a new question removes it).
 - **`/drill`** opens the panel for the text you selected with the mouse, or for a point by number (`/drill 3.2`). This works outside the fullscreen layout too.
 - **Run `/outline` again later.** Points keep their discussions, and new, changed and fixed points are marked. Findings from the panel are used to correct the next outline.
