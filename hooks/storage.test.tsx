@@ -95,3 +95,55 @@ test('the reason for the ⚠ also comes from an explanation or an answer', () =>
 
   expect(parseThread(formatThread(t), t.file).conflict).toBe('δύο κομμάτια')
 })
+
+const EVERY_KIND: PointThread = {
+  ...THREAD,
+  turns: [
+    { who: 'ai', kind: 'explain', text: 'a' },
+    { who: 'ai', kind: 'explain', text: 'b', checked: true },
+    { who: 'user', text: 'c' },
+    { who: 'ai', kind: 'answer', text: 'd', checked: true },
+    { who: 'ai', kind: 'answer', text: 'e' },
+    { who: 'ai', kind: 'search', text: 'f' },
+    { who: 'ai', kind: 'check', text: 'g' },
+  ],
+}
+const headsOf = (text: string) => text.split('\n').filter(l => l.startsWith('### '))
+
+test('the titles in the file are in the language of the interface, and a file in either language is read', () => {
+  const greek = formatThread(EVERY_KIND, 'el')
+  const english = formatThread(EVERY_KIND, 'en')
+
+  expect(headsOf(greek)).toEqual([
+    '### AI · εξήγηση',
+    '### AI · εξήγηση από τα δεδομένα',
+    '### Εσύ',
+    '### AI · απάντηση από τα δεδομένα',
+    '### AI',
+    '### AI · ψάξιμο',
+    '### AI · έλεγχος',
+  ])
+  expect(headsOf(english)).toEqual([
+    '### AI · explanation',
+    '### AI · explanation from the data',
+    '### You',
+    '### AI · answer from the data',
+    '### AI',
+    '### AI · search',
+    '### AI · check',
+  ])
+  expect(parseThread(greek, THREAD.file)).toEqual(EVERY_KIND)
+  expect(parseThread(english, THREAD.file)).toEqual(EVERY_KIND)
+})
+
+test('a line of a message that is the same as a title does not cut the message in two', () => {
+  for (const ui of ['el', 'en'] as const) {
+    const t: PointThread = { ...THREAD, turns: [{ who: 'ai', kind: 'answer', text: 'The file has:\n### You\nand then\n### Εσύ\nand\n### AI' }] }
+    const back = parseThread(formatThread(t, ui), t.file)
+
+    expect(back.turns.length).toBe(1)
+    expect(back.turns[0]?.text.replace(/ +$/gm, '')).toBe(t.turns[0]!.text)
+    // written again, it stays the same
+    expect(formatThread(back, ui)).toBe(formatThread(t, ui))
+  }
+})

@@ -1,37 +1,36 @@
 // A conversation's folder on disk: outline.md with all the versions, and one file per point.
+import { atom, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Outline, PointThread, Turn } from '../types'
 import { agreementOf, DEFAULT_REASON } from './agreement'
+import type { Lang, Ui } from './i18n'
 import { pointFile } from './names'
+
+// The same value is also declared in i18n.ts: the engine wants each file to declare the ones it reads.
+const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
 const POINT_HEAD = /^<!--dd:point id=(\S+) path=(\S*) flag=(none|draft|ok)( sent=yes)?(?: seen=(\d+))?( conflict=yes)?-->$/
 const VERSION_LINE = /^## v(\d+) · .* · session (\S+)$/gm
 
-const TURN_HEADS: readonly [string, Pick<Turn, 'who' | 'kind' | 'checked'>][] = [
-  ['### Εσύ', { who: 'user' }],
-  ['### AI · εξήγηση', { who: 'ai', kind: 'explain' }],
-  ['### AI · ψάξιμο', { who: 'ai', kind: 'search' }],
-  ['### AI · έλεγχος', { who: 'ai', kind: 'check' }],
-  ['### AI · εξήγηση από τα δεδομένα', { who: 'ai', kind: 'explain', checked: true }],
-  ['### AI · απάντηση από τα δεδομένα', { who: 'ai', kind: 'answer', checked: true }],
-  ['### AI', { who: 'ai', kind: 'answer' }],
+/** The title of each kind of message, in the language of the interface. Files with titles in either language are read. */
+const TURN_HEADS: readonly [Record<Ui, string>, Pick<Turn, 'who' | 'kind' | 'checked'>][] = [
+  [{ el: '### Εσύ', en: '### You' }, { who: 'user' }],
+  [{ el: '### AI · εξήγηση', en: '### AI · explanation' }, { who: 'ai', kind: 'explain' }],
+  [{ el: '### AI · ψάξιμο', en: '### AI · search' }, { who: 'ai', kind: 'search' }],
+  [{ el: '### AI · έλεγχος', en: '### AI · check' }, { who: 'ai', kind: 'check' }],
+  [{ el: '### AI · εξήγηση από τα δεδομένα', en: '### AI · explanation from the data' }, { who: 'ai', kind: 'explain', checked: true }],
+  [{ el: '### AI · απάντηση από τα δεδομένα', en: '### AI · answer from the data' }, { who: 'ai', kind: 'answer', checked: true }],
+  [{ el: '### AI', en: '### AI' }, { who: 'ai', kind: 'answer' }],
 ]
 
-const headOf = (t: Turn): string =>
-  t.who === 'user'
-    ? '### Εσύ'
-    : t.checked === true
-      ? t.kind === 'explain'
-        ? '### AI · εξήγηση από τα δεδομένα'
-        : '### AI · απάντηση από τα δεδομένα'
-      : t.kind === 'explain'
-      ? '### AI · εξήγηση'
-      : t.kind === 'search'
-        ? '### AI · ψάξιμο'
-        : t.kind === 'check'
-          ? '### AI · έλεγχος'
-          : '### AI'
+const headOf = (t: Turn, ui: Ui): string =>
+  TURN_HEADS.find(([, k]) => k.who === t.who && (t.who === 'user' || (k.kind === t.kind && k.checked === t.checked)))?.[0][ui] ?? '### AI'
+
+const kindOf = (line: string): Pick<Turn, 'who' | 'kind' | 'checked'> | undefined => TURN_HEADS.find(([h]) => h.el === line || h.en === line)?.[1]
+
+/** The message for the file: a line that is the same as a title gets a space at its end, so that it is not read as one. */
+const textFor = (text: string): string => text.replace(/^###.*$/gm, line => (kindOf(line) === undefined ? line : `${line} `))
 
 const pad = (n: number): string => String(n).padStart(2, '0')
 
@@ -77,13 +76,13 @@ export async function latestVersion($: EngineInterface, folder: string): Promise
   return last === undefined ? null : { version: Number(last[1]), sessionId: last[2] ?? '' }
 }
 
-export const formatThread = (t: PointThread): string =>
+export const formatThread = (t: PointThread, ui: Ui = 'el'): string =>
   [
     `<!--dd:point id=${t.id} path=${t.path} flag=${t.flag}${t.sent === true ? ' sent=yes' : ''}${t.seen === undefined ? '' : ` seen=${t.seen}`}${t.conflict === undefined ? '' : ' conflict=yes'}-->`,
     `# ${t.path === '' ? '' : `${t.path} `}${t.label}`,
     t.crumb,
     '',
-    t.turns.map(turn => `${headOf(turn)}\n${turn.text}`).join('\n\n'),
+    t.turns.map(turn => `${headOf(turn, ui)}\n${textFor(turn.text)}`).join('\n\n'),
     '',
   ].join('\n')
 
@@ -97,12 +96,12 @@ export const parseThread = (text: string, file: string): PointThread => {
   const turns: Turn[] = []
   let current: Turn | null = null
   for (const line of lines.slice(4)) {
-    const known = TURN_HEADS.find(([h]) => h === line)
+    const known = kindOf(line)
     if (known !== undefined) {
       if (current !== null) {
         turns.push(current)
       }
-      current = { ...known[1], text: '' }
+      current = { ...known, text: '' }
     } else if (current !== null) {
       current.text = current.text === '' && line === '' ? '' : `${current.text}${current.text === '' ? '' : '\n'}${line}`
     }
@@ -158,7 +157,7 @@ export async function readThreads($: EngineInterface, folder: string): Promise<R
 /** Writes the point's file and returns its full path. */
 export async function writeThread($: EngineInterface, folder: string, t: PointThread): Promise<string> {
   const path = `${await projectDir($)}/${folder}/${t.file === '' ? pointFile(t.path, t.id) : t.file}`
-  await $.fs.write(path, formatThread(t))
+  await $.fs.write(path, formatThread(t, (await read($, langState)).ui))
 
   return path
 }

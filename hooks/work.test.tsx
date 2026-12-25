@@ -955,6 +955,21 @@ test('messages in English: message title, ⚠, AGREEMENT line, names of the icon
   expect((await panel.find({ type: 'Button', key: 'keep' }))?.props.label).toBe('Close the point as is')
 })
 
+test('the saved file in English: English titles, also in a file that had Greek ones', async ($, on) => {
+  const world = setup(on, { [FILE]: formatThread(EXPLAINED, 'el') }, english)
+  const { reportOf } = agents(on)
+  await $.session.start(start)
+  await (await $.ui.mount(outline)).press({ key: 'pou-vrisketai' })
+  await (await $.ui.mount(pane)).input({ key: 'q', text: 'why?' })
+  await $.agent.report(reportOf(0, 'Because.\nAGREEMENT: yes'))
+
+  const file = world.disk.get(FILE) ?? ''
+  expect(file).toContain('### You\nwhy?')
+  expect(file).toContain('### AI · answer from the data\nBecause.')
+  expect(file).not.toMatch(/^### .*[α-ω]/m)
+  expect(threadOn(world).turns.length).toBe(EXPLAINED.turns.length + 2)
+})
+
 test('"Write conclusion in main chat" in English: ["…"] and Details:', async ($, on) => {
   const world = setup(on, { [FILE]: formatThread(asked) }, english)
   agents(on)
