@@ -996,7 +996,7 @@ test('Expand: the full window, and the next point also opens large', async ($, o
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(pane)
   expect(world.placements.at(-1)).toBeUndefined()
-  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('  ⤢')
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe(' ↙↗')
 
   await panel.press({ key: 'size' })
   expect(world.placements.at(-1)).toBe('full')
@@ -1023,7 +1023,7 @@ test('Shrink: back to the side, and the next point at the side', async ($, on) =
   const ui = await $.ui.mount(outline)
   await ui.press({ key: 'pou-vrisketai' })
   const panel = await $.ui.mount(paneAt(0, 20, 60, 'full'))
-  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe('  ⤡')
+  expect((await panel.find({ type: 'Button', key: 'size' }))?.text).toBe(' ↗↙')
 
   await panel.press({ key: 'size' })
   expect(world.placements.at(-1)).toBeUndefined()

@@ -28,7 +28,10 @@ const isDefaultReason = (reason: string): boolean => reason === TEXT.el.defaultR
 const FULL_BACKGROUND = 'userMessageBackground'
 /** In full window the text reaches up to here: longer lines are hard to read. */
 const FULL_COLUMNS = 110
-/** The size mark (⤢ / ⤡) and the empty columns before it, which take the click too: one column is hard to hit. */
+/**
+ * The size mark and the empty column before it, which takes the click too. Two arrows each, away from each other or
+ * towards each other: Unicode has no single character with arrows pointing inwards (⤡ is ⤢ on the other diagonal).
+ */
 const MARK_COLUMNS = 3
 
 /** The "Expand / Shrink" choice, kept for good (also in new conversations). */
@@ -1200,7 +1203,7 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
       </Box>
       <Box key="mark" position="absolute" top={0} left={Math.max(0, width - MARK_COLUMNS)}>
         <Button key="size" plain label={isFull ? tx.shrink : tx.expand} onPress={() => setFull($, !isFull)}>
-          <Text>{(isFull ? '⤡' : '⤢').padStart(MARK_COLUMNS)}</Text>
+          <Text>{(isFull ? '↗↙' : '↙↗').padStart(MARK_COLUMNS)}</Text>
         </Button>
       </Box>
     </Box>
