@@ -230,3 +230,6 @@ export const TEXT: Record<Ui, Texts> = {
     problems: (wrong, missing) => counted([[wrong, 'wrong', 'wrong'], [missing, 'not found', 'not found']]),
   },
 }
+
+/** The reason for a ⚠ when the AI wrote no reason: stored in the language of the moment, shown in the language of the setting. */
+export const isDefaultReason = (reason: string): boolean => reason === TEXT.el.defaultReason || reason === TEXT.en.defaultReason

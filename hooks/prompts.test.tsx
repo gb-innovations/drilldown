@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import type { PointThread } from '../types'
 import type { Lang } from './i18n'
 import { parseOutline } from './parse'
-import { conclusionPrompt, keptPoints, langLine, outlinePrompt, verifiedPrompt, VERIFIER_PROMPT } from './prompts'
+import { conclusionPrompt, keptPoints, langLine, outlinePrompt, panelFindings, verifiedPrompt, VERIFIER_PROMPT } from './prompts'
 import { stored } from './testkit'
 
 const OUTLINE = parseOutline(stored('2026-11-29-analysi', 1))
@@ -229,4 +229,14 @@ test('outline instructions: the points the user decided to keep are named; witho
   expect(p).toContain('decided that they stay as they are')
   expect(p).toContain('NAME a.')
   expect(outlinePrompt(EL, prev, '', [])).not.toContain('decided that they stay as they are')
+})
+
+test('a ⚠ without a reason reaches the next outline request in English, whatever language it was stored in', () => {
+  const outline = parseOutline(stored('f', 1))
+  const point: PointThread = { id: 'metra', path: '3', label: 'x', crumb: 'x', file: '3-metra.md', turns: [], flag: 'none' }
+  const textFor = (conflict: string): string => (outline === null ? '' : panelFindings(outline, { metra: { ...point, conflict } }).text)
+
+  expect(textFor('τα δεδομένα διαφωνούν με το σημείο')).toContain('⚠ the data disagree with the point')
+  expect(textFor('the data disagree with the point')).toContain('⚠ the data disagree with the point')
+  expect(textFor('δύο μέρη')).toContain('⚠ δύο μέρη')
 })

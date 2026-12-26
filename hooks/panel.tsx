@@ -6,14 +6,31 @@ import type { EngineInterface, RenderInput, Timer } from 'claude-code'
 import type { Outline, OutlinePoint, PointThread, Turn } from '../types'
 import { lastOutline } from './history'
 import { latin, pointFile } from './names'
-import { plainCell, reflow, splitMarkdown, tableWidth } from './fit'
 import { agreementOf } from './agreement'
 import { FACTS, FACTS_EN } from './facts'
-import { FOOTER_ROWS, textRows } from './footer'
-import { TEXT, type Lang, type Texts, type Ui } from './i18n'
-import { firstLine, isSourcesTitle, itemsOf, problemsOf, questionLine, sectionsOf } from './fold'
-import { BADGE_BACKGROUND, BADGE_TEXT, badgeText, COUNT_COLOR, DRILLDOWN_LABEL, markPieces, marksFor, markText } from './marks'
-import { forgetUses, progressLine, usesOf, WORST } from './progress'
+import { textRows } from './footer'
+import { isDefaultReason, TEXT, type Lang, type Texts, type Ui } from './i18n'
+import { itemsOf } from './fold'
+import { marksFor, markText } from './marks'
+import {
+  drawButtons,
+  drawDock,
+  drawDots,
+  drawFact,
+  drawHeader,
+  drawItem,
+  drawMeter,
+  drawOldPoints,
+  drawsClient,
+  drawTop,
+  MARK_COLUMNS,
+  type Ground,
+  type MessagesView,
+  type PointActions,
+  type SizeAction,
+  type View,
+} from './panel-parts'
+import { forgetUses, progressLine, usesOf } from './progress'
 import { conclusionPrompt, verifiedPrompt, VERIFIER_PROMPT, type Prompted } from './prompts'
 import { mergeThreads, projectDir, readThreads, writeThread } from './storage'
 
@@ -21,19 +38,10 @@ export const PANE = 'drilldown'
 // same declaration as in i18n.ts and register.tsx
 const langState = atom({ plugin: 'drilldown', key: 'lang' } as const, { name: '', ui: 'el' } as Lang)
 
-/** The reason for a ⚠ when the AI wrote no reason: stored in the language of the moment, shown in the language of the setting. */
-const isDefaultReason = (reason: string): boolean => reason === TEXT.el.defaultReason || reason === TEXT.en.defaultReason
-
 /** The panel's background in full window: the grey of the user's messages, which follows the theme. */
 const FULL_BACKGROUND = 'userMessageBackground'
 /** In full window the text reaches up to here: longer lines are hard to read. */
 const FULL_COLUMNS = 110
-/**
- * An icon of the column under the ✕, with the empty columns next to it, which take the click too. Every icon is one
- * character, in the column of the ✕: the two arrows of ↙↗ stuck out to the right. One under the other with no empty line.
- */
-const MARK_COLUMNS = 3
-
 /** The "Expand / Shrink" choice, kept for good (also in new conversations). */
 const FULL_KEY = 'paneFull'
 
@@ -954,25 +962,6 @@ async function closePanel($: EngineInterface): Promise<void> {
 }
 
 /**
- * The title above each message: without it, a search report looks like a continuation of the explanation. Short
- * (`short`, without "(from the data)") on the closed message's line, where it shares the line with the text.
- */
-const turnLabel = (turn: Turn, tx: Texts, short = false): string =>
-  turn.who === 'user'
-    ? tx.you
-    : turn.checked === true && !short
-      ? turn.kind === 'explain'
-        ? tx.explainChecked
-        : tx.answerChecked
-      : turn.kind === 'explain'
-        ? tx.explain
-      : turn.kind === 'search'
-        ? tx.search
-        : turn.kind === 'check'
-          ? tx.check
-          : tx.answer
-
-/**
  * The drilldown agent's row in the list below the input field: hidden. While it runs, the list would grow and the chat
  * would shrink (and "jump" up and down); the panel already shows the progress. The agent stays in /tasks.
  * In the first moments Claude Code has not yet said which mod started it (spawnedBy is missing); then it is
@@ -983,59 +972,25 @@ export const withOwnRowHidden = <T extends { spawnedBy?: string | undefined; typ
 
 export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const elements = $.ui.resolve(e)
-  const { Box, Text, Button, Input, Markdown } = elements
+  const { Box, Text, Input } = elements
   const width = e.props.bodyColumns
   const { ui } = await read($, langState)
   const tx = TEXT[ui]
   // in the terminal the panel has its own ✕, so it draws no "Close"; elsewhere this was not tested
   const isTerminal = e.surface === 'terminal'
-  // yellow DRILLDOWN box, first line in every view (with one panel open, Claude Code does not paint its title);
-  // next to it, when a point is open, "details on this point"
-  const badge = (
-    <Text key="badge" bold backgroundColor={BADGE_BACKGROUND} color={BADGE_TEXT}>
-      {badgeText(DRILLDOWN_LABEL)}
-    </Text>
-  )
-  const header = (withText: boolean) =>
-    withText ? (
-      <Text key="header" wrap="truncate-end">
-        {badge}
-        <Text dimColor>{` ${tx.paneHeader}`}</Text>
-      </Text>
-    ) : (
-      badge
-    )
-  // A Client is drawn only in the terminal and the desktop app: VS Code and mobile have the element in their table but
-  // draw nothing for it (an empty Box), so there the plain text stands in.
-  const drawsClient = e.surface === 'terminal' || e.surface === 'desktop'
-  // dots that move where Client is drawn; elsewhere a fixed "…"
-  const waiting = (key: string, text: string) =>
-    drawsClient && 'Client' in elements ? <elements.Client key={key} module="./dots.tsx" props={{ text }} /> : <Text dimColor>{`${text}…`}</Text>
+  const isFull = e.props.placement === 'full'
   // The text fills the panel's width; in full window up to FULL_COLUMNS. The agent gets the same width.
   // In the terminal the icons on the right have their own columns, also while there are none: the text does not wrap again
   // when one appears.
   const textWidth = isTerminal ? Math.max(1, width - MARK_COLUMNS - 1) : width
-  const column = e.props.placement === 'full' ? Math.min(textWidth, FULL_COLUMNS) : textWidth
+  const column = isFull ? Math.min(textWidth, FULL_COLUMNS) : textWidth
   paneColumns = column
-  // The wait's line, always as tall as its longest form, so that the fact below it does not move. Where Client exists it
-  // asks for fresh numbers every second (meter.tsx); elsewhere the numbers are those of this render.
-  const meter = async (key: string, job: Job) => {
-    const text = (await lineFor($, key, job, tx)) ?? tx.searching
-    const rows = textRows(progressLine(tx, WORST), column)
-
-    return drawsClient && 'Client' in elements ? (
-      <elements.Client key="meter" module="./meter.tsx" props={{ text }} width="100%" height={rows} />
-    ) : (
-      <Box key="meter" minHeight={rows}>
-        <Text dimColor>{text}</Text>
-      </Box>
-    )
-  }
+  const view: View = { elements, tx, column }
   const id = await read($, openState)
   if (id === null) {
     return (
       <Box flexDirection="column">
-        {header(false)}
+        {drawHeader(view, false)}
         <Text dimColor>{tx.clickPoint}</Text>
       </Box>
     )
@@ -1045,57 +1000,27 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   const sent = await read($, sentState)
   const outline = await read($, outlineState)
   const point = outline?.points.find(p => p.id === id)
-  // the marks of a point (⚠ ◆N ⚑ ✓), as on its row in the outline: ◆N in its own color, the rest dim
-  const marksOf = (x: PointThread) =>
-    markPieces(markText(marksFor(x, sent.includes(x.id)))).map(p =>
-      p.isCount ? <Text color={COUNT_COLOR}>{p.text}</Text> : <Text dimColor>{p.text}</Text>,
-    )
   if (point?.kind === 'summary') {
-    const old = Object.values(threads).filter(x => !x.id.startsWith('epilogi-') && !(outline?.points.some(p => p.id === x.id) ?? false))
+    const old = Object.values(threads)
+      .filter(x => !x.id.startsWith('epilogi-') && !(outline?.points.some(p => p.id === x.id) ?? false))
+      .map(x => ({ id: x.id, name: `${x.path === '' ? '' : `${x.path} `}${x.label}`, marks: markText(marksFor(x, sent.includes(x.id))) }))
 
-    return (
-      <Box flexDirection="column">
-        {header(false)}
-        <Text bold>{tx.oldPoints}</Text>
-        <Text>{plain(point.text)}</Text>
-        <Text> </Text>
-        {old.length === 0
-          ? [<Text dimColor>{tx.noOldPoints}</Text>]
-          : old.map(x => (
-              <Button key={x.id} plain onPress={() => openPoint($, x.id)}>
-                {[<Text>{`${x.path === '' ? '' : `${x.path} `}${x.label}  `}</Text>, ...marksOf(x)]}
-              </Button>
-            ))}
-        {isTerminal
-          ? []
-          : [
-              <Text> </Text>,
-              <Button key="close" role="dismiss" onPress={() => closePanel($)}>
-                {tx.close}
-              </Button>,
-            ]}
-      </Box>
-    )
+    return drawOldPoints(view, plain(point.text), old, oldId => openPoint($, oldId), isTerminal ? null : () => closePanel($))
   }
   const isBusy = (await read($, busyState)) === id
   const failure = await read($, failureState)
   const work = Object.entries(await read($, workState)).find(([, w]) => w.id === id)
-  const job = work?.[1]
   const unsent = (await read($, unsentState))[id] ?? ''
-  const isWorking = job !== undefined
   const title = point === undefined ? (t?.label ?? id) : `${point.path === '' ? '' : `${point.path} `}${plain(point.text)}`
   const crumb = t?.crumb.split(' › ').slice(0, -1).join(' › ') ?? ''
 
-  // "Expand / Shrink" where a "full window" placement exists: a small mark under the ✕ in the terminal, a button at the
-  // bottom in the desktop app
-  const isFull = e.props.placement === 'full'
   // In full window the panel keeps a grey background, so it does not look like the main chat. The side panel's grey is not
   // given to mods; this one follows dark and light themes (#373737 / #f0f0f0, measured in the terminal, 7/12/2026).
-  const ground = isFull && isTerminal ? { backgroundColor: FULL_BACKGROUND } : {}
+  const ground: Ground = isFull && isTerminal ? { backgroundColor: FULL_BACKGROUND } : {}
   // The bottom part: at the side it always stays on the last visible lines; elsewhere at the end, as before.
   // terminal only: the approach was tested there; the desktop app measures and paints differently. In full window the
   // same as at the side.
-  const docked = isTerminal && (e.props.placement === 'dock' || e.props.placement === 'full')
+  const docked = isTerminal && (e.props.placement === 'dock' || isFull)
   // The panel always reaches the bottom edge of the window: when the text shrinks, Claude Code does not need to
   // move the window (it does so without repainting, and the bottom part would be lost).
   const at = Math.max(0, e.props.scroll.offset)
@@ -1119,221 +1044,17 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   // What can be done with the point, only when there is something to do: the user asked or commented, or there is a ⚠. With
   // neither, the AI would make up a conclusion in the user's name, and there is nothing to close.
   const isDone = t !== undefined && marksFor(t, sent.includes(id)).isDone
-  const isOpen = !isDone && t !== undefined && (t.conflict !== undefined || t.turns.some(turn => turn.who === 'user'))
-  const done = isDone ? (t?.flag === 'ok' ? tx.kept : tx.sent) : null
-  // outside the terminal: buttons with words at the end of the text
-  // horizontal spacing only: `gap` also put 2 blank lines between rows of buttons
-  const buttons = (
-    <Box key="buttons" flexDirection="row" columnGap={2} flexWrap="wrap">
-      {isOpen
-        ? [
-            <Button key="send" variant="primary" onPress={() => sendToMain($, id)}>
-              {tx.send}
-            </Button>,
-            <Button key="keep" onPress={() => keepPoint($, id)}>
-              {tx.keep}
-            </Button>,
-          ]
-        : []}
-      {done === null ? [] : [<Text key="done" dimColor>{`✓ ${done}`}</Text>]}
-      {e.surface === 'desktop'
-        ? [
-            <Button key="size" onPress={() => setFull($, !isFull)}>
-              {isFull ? tx.shrink : tx.expand}
-            </Button>,
-          ]
-        : []}
-      <Button key="close" role="dismiss" onPress={() => closePanel($)}>
-        {tx.close}
-      </Button>
-    </Box>
-  )
-  // The terminal's icons, in a column under the ✕. With the pointer on one, its name opens to its left and both are one
-  // yellow strip. A Button swaps its two colors under the pointer by itself, so its text asks for them the other way round.
-  const icon = (key: string, row: number, glyph: string, name: string, onPress?: () => unknown) => (
-    <Box key={`mark-${key}`} position="absolute" top={row} left={Math.max(0, width - MARK_COLUMNS)} width={MARK_COLUMNS} height={1}>
-      {onPress === undefined ? (
-        <Text key={key} dimColor hover={{ dimColor: false, backgroundColor: BADGE_BACKGROUND, color: BADGE_TEXT }}>
-          {` ${glyph} `}
-        </Text>
-      ) : (
-        <Button key={key} plain label={name} onPress={onPress}>
-          <Text hover={{ backgroundColor: BADGE_TEXT, color: BADGE_BACKGROUND }}>{` ${glyph} `}</Text>
-        </Button>
-      )}
-      {/* no key of its own: a hidden Box with a key would wait for the pointer on itself */}
-      <Box
-        position="absolute"
-        top={0}
-        right={MARK_COLUMNS}
-        width={Math.max(1, Math.min(name.length + 2, width - MARK_COLUMNS))}
-        height={1}
-        display="none"
-        hover={{ display: 'flex' }}
-        backgroundColor={BADGE_BACKGROUND}
-      >
-        <Text wrap="truncate-end" color={BADGE_TEXT}>
-          {` ${name} `}
-        </Text>
-      </Box>
-    </Box>
-  )
-  // The panel's first line in the terminal: it floats on the first visible line, so that the size mark stays exactly
-  // under the ✕ (Claude Code's own line above cannot be drawn on). The spaces behind it hide the text that scrolls beneath.
-  const top = (
-    <Box key="top" position="absolute" top={at} left={0} width={width} height={1} {...ground}>
-      <Text>{' '.repeat(width)}</Text>
-      <Box key="heading" position="absolute" top={0} left={0} width={Math.max(1, width - MARK_COLUMNS - 1)} height={1}>
-        {header(true)}
-      </Box>
-      {icon('size', 0, isFull ? '⇲' : '⇱', isFull ? tx.shrink : tx.expand, () => setFull($, !isFull))}
-      {isOpen ? [icon('send', 1, '✎', tx.send, () => sendToMain($, id)), icon('keep', 2, '✓', tx.keep, () => keepPoint($, id))] : []}
-      {/* the same ✓, now grey and alone: what was pressed is what the point got, here and on the outline */}
-      {done === null ? [] : [icon('done', 1, '✓', done)]}
-    </Box>
-  )
-
-  // An AI answer made to fit the panel: a table wider than the panel becomes cards
-  // (one per row, "column: value"), a wider diagram does not wrap but is cut on the right.
-  const answer = (text: string, base: string, room = column) =>
-    splitMarkdown(text).flatMap((part, j) => {
-      const key = `${base}-${j}`
-      if (part.kind === 'table' && tableWidth(part) > room) {
-        return part.rows.flatMap(row => [
-          <Text bold>{`${plainCell(part.header[0] ?? '')} ${plainCell(row[0] ?? '')}`.trim()}</Text>,
-          ...part.header.slice(1).map((head, c) => <Text>{`  ${plainCell(head)}: ${plainCell(row[c + 1] ?? '')}`}</Text>),
-          <Text> </Text>,
-        ])
-      }
-      if (part.kind === 'code' && Math.max(0, ...part.lines.map(l => l.length)) > room) {
-        return [
-          <Box flexDirection="column" overflowX="scroll">
-            {part.lines.map(l => (
-              <Text>{l === '' ? ' ' : l}</Text>
-            ))}
-          </Box>,
-          <Text dimColor>{tx.wider}</Text>,
-        ]
-      }
-
-      // the lines the AI broke are joined, so that the text fills the panel's width
-      return [<Markdown key={key} text={reflow(part.text)} />]
-    })
-
-  // The messages as items that open and close: closed, one line with the label, how many ✗ and ○ it has, and the first
-  // sentence; open, the verdict, the text up to the first section, and the sections (these open and close too).
+  const actions: PointActions = {
+    isOpen: !isDone && t !== undefined && (t.conflict !== undefined || t.turns.some(turn => turn.who === 'user')),
+    done: isDone ? (t?.flag === 'ok' ? tx.kept : tx.sent) : null,
+    onSend: () => sendToMain($, id),
+    onKeep: () => keepPoint($, id),
+  }
+  // "Expand / Shrink" where a "full window" placement exists: a small mark under the ✕ in the terminal, a button at the
+  // bottom in the desktop app
+  const size: SizeAction = { isFull, onSize: () => setFull($, !isFull) }
   const turns = t?.turns ?? []
-  const opened = new Set((await read($, foldsState))[id] ?? [])
-  const countsOf = (...texts: string[]): string => {
-    const found = texts.map(problemsOf)
-
-    return tx.problems(
-      found.reduce((n, p) => n + p.wrong, 0),
-      found.reduce((n, p) => n + p.missing, 0),
-    )
-  }
-  // over the whole answer: the text up to the first section and the sections, without "Sources" (there the agent rewrites the
-  // same findings) and without the AGREEMENT line
-  const answerCounts = (text: string): string => {
-    const { intro, sections } = sectionsOf(text)
-
-    return countsOf(intro, ...sections.filter(s => !isSourcesTitle(s.title)).map(s => s.body))
-  }
-  // the first sentence from the flattened text: a sentence the AI broke into lines shows whole
-  const firstOf = (text: string, max: number): string => firstLine(reflow(text), max)
-  const lineOf = (isOpen: boolean, turn: Turn, counts: string, take: (text: string, max: number) => string): string => {
-    if (isOpen) {
-      return `▾ ${turnLabel(turn, tx)}`
-    }
-    const prefix = `▸ ${turnLabel(turn, tx, true)}${counts === '' ? '' : ` · ${counts}`}: `
-
-    return `${prefix}${take(turn.text, Math.max(10, column - prefix.length))}`
-  }
-  // the AGREEMENT line as a plain phrase, first in the open message, in the panel's language
-  const verdictOf = (agreement: string | null) => {
-    if (agreement === null) {
-      return []
-    }
-    const found = agreementOf(agreement)
-    if (found === null) {
-      return [
-        <Text dimColor>
-          {agreement}
-        </Text>,
-      ]
-    }
-
-    return [
-      found.agrees ? (
-        <Text dimColor>
-          {tx.agreement(true)}
-        </Text>
-      ) : (
-        <Text color="warning">
-          {tx.agreement(false, found.reason)}
-        </Text>
-      ),
-    ]
-  }
-  const body = (turn: Turn, i: number, last: number) => {
-    const { intro, sections, agreement } = sectionsOf(turn.text)
-
-    return [
-      ...verdictOf(agreement),
-      ...(intro === '' ? [] : answer(intro, `turn-${i}`)),
-      ...sections.flatMap((section, j) => {
-        const key = `sec-${last}-${j}`
-        const isOpen = opened.has(key)
-        const counts = isSourcesTitle(section.title) ? '' : countsOf(section.body)
-
-        return [
-          <Button key={key} plain onPress={() => toggleFold($, id, key)}>
-            {`${isOpen ? '▾' : '▸'} ${section.title}${counts === '' ? '' : ` · ${counts}`}`}
-          </Button>,
-          ...(isOpen && section.body !== ''
-            ? [
-                <Box key={`${key}-body`} flexDirection="column" paddingLeft={2}>
-                  {answer(section.body, `turn-${i}-s${j}`, Math.max(10, column - 2))}
-                </Box>,
-              ]
-            : []),
-        ]
-      }),
-    ]
-  }
-  const drawItem = ({ first, last }: { first: number; last: number }) => {
-    const head = turns[first]
-    if (head === undefined) {
-      return []
-    }
-    const reply = head.who === 'user' && last > first ? turns[last] : undefined
-    const key = `item-${last}`
-    const isOpen = opened.has(key)
-    // the line has the key `label-<last>`: the panel scrolls there when a new message arrives
-    const line = (
-      <Button key={`label-${last}`} plain onPress={() => toggleFold($, id, key)}>
-        {head.who === 'user' ? lineOf(isOpen, head, '', questionLine) : lineOf(isOpen, head, answerCounts(head.text), firstOf)}
-      </Button>
-    )
-    if (!isOpen) {
-      if (reply === undefined) {
-        return [line]
-      }
-      const counts = answerCounts(reply.text)
-      const prefix = `  ${counts === '' ? '' : `${counts} · `}`
-
-      return [line, <Text dimColor>{`${prefix}${firstOf(reply.text, Math.max(10, column - prefix.length))}`}</Text>]
-    }
-    if (head.who === 'user') {
-      return [
-        line,
-        <Text color="permission">{`› ${head.text}`}</Text>,
-        ...(reply === undefined ? [] : [<Text dimColor>{turnLabel(reply, tx)}</Text>, ...body(reply, last, last)]),
-      ]
-    }
-
-    return [line, ...body(head, first, last)]
-  }
+  const messages: MessagesView = { ...view, opened: new Set((await read($, foldsState))[id] ?? []), onFold: key => toggleFold($, id, key) }
 
   // last, once nothing more is read: a waiting write-back starts after this drawing of the empty field
   drewUnsent($, id, unsent)
@@ -1341,46 +1062,26 @@ export async function renderPanel($: EngineInterface, e: RenderInput<'Pane'>) {
   return (
     <Box key="body" flexDirection="column" minHeight={docked ? at + bodyRows : 0} {...ground}>
       <Box key="column" flexDirection="column" width={column}>
-        {isTerminal ? <Box key="top-room" height={1} /> : header(true)}
+        {isTerminal ? <Box key="top-room" height={1} /> : drawHeader(view, true)}
         {crumb === '' ? [] : [<Text dimColor>{`${crumb} ›`}</Text>]}
         <Text bold>{title}</Text>
         {t?.conflict === undefined && turns.length > 0 ? [] : [<Text> </Text>]}
         {t?.conflict === undefined ? [] : [<Text color="warning">{tx.disagree(isDefaultReason(t.conflict) ? tx.defaultReason : t.conflict)}</Text>]}
-        {itemsOf(turns).flatMap(item => [<Box key={`above-${item.last}`} height={1} />, ...drawItem(item)])}
-        {isBusy ? [waiting('dots', tx.writing)] : []}
-        {work === undefined ? [] : [await meter(work[0], work[1])]}
-        {job?.fact === undefined
-          ? []
-          : [
-              <Text> </Text>,
-              <Text dimColor>{tx.whileYouWait}</Text>,
-              <Box key="fact" flexDirection="column" minHeight={factRows(column, ui)}>
-                <Text>{factsIn(ui)[job.fact % FACTS.length] ?? ''}</Text>
-              </Box>,
-            ]}
+        {itemsOf(turns).flatMap(item => [<Box key={`above-${item.last}`} height={1} />, ...drawItem(messages, turns, item)])}
+        {isBusy ? [drawDots(view, drawsClient(e.surface), tx.writing)] : []}
+        {work === undefined ? [] : [drawMeter(view, drawsClient(e.surface), (await lineFor($, work[0], work[1], tx)) ?? tx.searching)]}
+        {work?.[1].fact === undefined ? [] : drawFact(view, factsIn(ui)[work[1].fact % FACTS.length] ?? '', factRows(column, ui))}
         {failure !== null && failure.id === id ? [<Text color="error">{failure.text}</Text>] : []}
       </Box>
       {docked
-        ? [
-            <Box key="room" height={FOOTER_ROWS} />,
-            // Floating on the last visible lines: on every scroll the panel repaints with the new position. It hangs from
-            // the bottom edge, so it grows upwards with the field. What it hangs from has no height: a box over the whole
-            // window would take the clicks on the text (tested in a terminal, 25/12/2026).
-            // The spaces behind it, cut at its height, hide the text that scrolls beneath it.
-            <Box key="dock" position="absolute" top={at + bodyRows} left={0} width={width} height={0}>
-              <Box key="footer" position="absolute" bottom={0} left={0} width={width} flexDirection="column" overflow="hidden" {...ground}>
-                <Box key="blank" position="absolute" top={0} left={0} flexDirection="column">
-                  {Array.from({ length: bodyRows }, () => (
-                    <Text>{' '.repeat(width)}</Text>
-                  ))}
-                </Box>
-                <Text dimColor>{'─'.repeat(width)}</Text>
-                {input}
-              </Box>
-            </Box>,
-          ]
-        : [<Text> </Text>, input, ...(isTerminal ? [] : [buttons]), <Box key="room" height={0} />]}
-      {isTerminal ? [top] : []}
+        ? drawDock(view, { at, bodyRows, width, ground }, input)
+        : [
+            <Text> </Text>,
+            input,
+            ...(isTerminal ? [] : [drawButtons(view, actions, e.surface === 'desktop' ? size : null, () => closePanel($))]),
+            <Box key="room" height={0} />,
+          ]}
+      {isTerminal ? [drawTop(view, { at, width, ground }, actions, size)] : []}
     </Box>
   )
 }
