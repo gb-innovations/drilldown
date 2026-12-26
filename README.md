@@ -45,7 +45,7 @@ From a shell:
 claude plugin install drilldown --marketplace gb-innovations/drilldown
 ```
 
-To update: `claude plugin marketplace update drilldown && claude plugin update drilldown@drilldown`, then `/reload-plugins`.
+To update: `claude plugin marketplace update drilldown && claude plugin update drilldown@drilldown`, then `/reload-plugins`. What changed in each version is in the [changelog](CHANGELOG.md).
 
 ## Requirements
 
