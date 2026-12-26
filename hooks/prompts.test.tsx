@@ -29,7 +29,11 @@ test('verifiedPrompt for an explanation: point, outline, history, calculations, 
     OUTLINE!.body,
     '- the project folder: /work/my-project',
     '/h/.claude/projects/x/s.jsonl',
-    'Read and search files with Read, Grep and Glob, not with Bash',
+    'Read files with Read, not with Bash',
+    // Claude Code gives an agent that has Bash no Grep and no Glob (seen on 2.1.358)
+    'Search with Grep and Glob if you have them, otherwise with Bash (grep, find)',
+    // Claude Code refuses a command that names a denied path, also one that only leaves it out (seen on 2.1.358)
+    'neither search nor name the files those rules deny',
     'run a command with Bash (python3, jq, grep -c, wc)',
     'Never write, change or delete a file, also not from a command',
     'If a command is not allowed, do not look for a way around it',

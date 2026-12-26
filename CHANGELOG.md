@@ -2,6 +2,10 @@
 
 What changed for people who use drilldown. The newest version is first.
 
+## 1.0.1 (2026-12-26)
+
+- Fixed: the panel's agent was told to search your files only with two tools that Claude Code does not give it while it has Bash. It now also searches with Bash (`grep`, `find`), and still reads files with `Read`.
+
 ## 1.0.0 (2026-12-26)
 
 The first official release. For users it works like 0.9.16; the changes are around it:
