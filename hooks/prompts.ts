@@ -1,8 +1,8 @@
 // The instructions sent to the AI.
-import type { Outline, OutlinePoint, PointThread, Turn } from '../types'
+import type { Outline, PointThread, Turn } from '../types'
 import { agreementOf } from './agreement'
 import { newTurns } from './history'
-import type { Lang } from './i18n'
+import { isDefaultReason, TEXT, type Lang } from './i18n'
 
 const KEEP = 'Write the words inside «» in these instructions in your language. The AGREEMENT line is written in English, exactly as given, even where it appears inside «»; only the reason after the «—» is in your language. The <!--dd:…--> markers also stay exactly as they are.'
 
@@ -97,7 +97,8 @@ export const panelFindings = (
         : `Point ${point.path === '' ? '' : `${point.path} `}«${t.label}» (NAME ${t.id})`
     const all = body.map(x => `${sourceOf(x)}: ${x.text}`).join('\n')
     const text = all.length > limits.perPoint ? `…${all.slice(all.length - limits.perPoint + 1)}` : all
-    const head = t.conflict === undefined ? title : `${title} ⚠ ${t.conflict}`
+    // the instructions are in English, so the phrase that stands in for a missing reason is too
+    const head = t.conflict === undefined ? title : `${title} ⚠ ${isDefaultReason(t.conflict) ? TEXT.en.defaultReason : t.conflict}`
     // first those with something new (⚠ first), then the ⚠ already given
     const rank = [body.length === 0 ? 2 : t.conflict === undefined ? 1 : 0, point === undefined ? 1 : 0, order.get(t.id) ?? Number.MAX_SAFE_INTEGER] as const
 
